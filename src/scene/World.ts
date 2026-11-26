@@ -1,7 +1,7 @@
 import { CircleGeometry, Color, Group, Mesh, MeshLambertMaterial } from 'three';
 import type { Project } from '../data/schema.ts';
 import { wrap, type Carousel } from './Carousel.ts';
-import { decorBuilders, disposeDecor, SLICE_OUTER } from './decors.ts';
+import { decorBuilders, disposeDecor, SLICE_OUTER } from './decors/index.ts';
 import { seededRandom } from './random.ts';
 
 /**

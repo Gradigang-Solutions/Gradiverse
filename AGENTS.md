@@ -27,7 +27,7 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   back to flat when the carousel settles.
 - Cards have **sharp corners and no border**, with a very slight resting fold (edges towards
   the viewer, `cardCurve`). The front card is highlighted (bigger, brighter); the others are dimmed.
-  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them. Clicking it opens the project
+  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them; the hovered one turns nearly opaque. Clicking it opens the project
   panel (DOM); clicking a side card rotates to it.
 
 ### 2. The world disc (background)
@@ -69,7 +69,10 @@ src/scene/
   Carousel.ts     rotation model: target/current position, inertia, snapping, looping
   Cards.ts        card ring (canvas-drawn textures + bend shader), parented to the camera
   World.ts        virtual disc: slices placement, visibility culling, lazy build
-  decors.ts       placeholder decor builders, one per `scene.decor` value
+  decors/         one builder per `scene.decor` value
+    kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers
+    placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
+    kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
   Sky.ts          gradient sky dome + fog colours
   quality.ts      device tier detection
   debug.ts        dev-only stats + lil-gui (camera / ring tunables)
@@ -79,11 +82,11 @@ src/data/         schema + one JSON per project
 
 ## Status
 
-First version: **placeholders only**. 8 projects (`tags` contain `placeholder` for the fake
-ones), cards drawn on a canvas from the JSON data, and decors made of procedural low-poly
-primitives (`city`, `port`, `forest`, `peaks`, `meadow`). Next steps: real cover images,
-bespoke decor per project (GLB), tuning of the camera and ring, loading/unloading of far
-slices when the project count grows.
+First real project: **Kanji Battle**, with a bespoke procedural decor (`kanji-harbor`). The
+other 7 entries are placeholders (`tags` contain `placeholder`), cards are drawn on a canvas
+from the JSON data, and placeholder decors are generic low-poly primitives. Next steps: real
+projects replacing the placeholders, cover images, tuning of the camera and ring,
+loading/unloading of far slices when the project count grows.
 
 ## Conventions
 

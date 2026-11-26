@@ -1,0 +1,14 @@
+import { kanjiHarbor } from './kanjiHarbor.ts';
+import type { DecorBuilder, DecorKind } from './kit.ts';
+import { placeholders } from './placeholders.ts';
+
+export { disposeDecor, SLICE_INNER, SLICE_OUTER } from './kit.ts';
+
+/**
+ * Every value of `scene.decor` maps to one builder. Placeholders are generic; bespoke decors
+ * (one per project, in their own file) are registered here under their own name.
+ */
+export const decorBuilders: Record<DecorKind, DecorBuilder> = {
+  ...placeholders,
+  'kanji-harbor': kanjiHarbor,
+};
