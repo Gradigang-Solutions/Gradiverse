@@ -1,74 +1,113 @@
 import {
   ACESFilmicToneMapping,
-  AmbientLight,
   Clock,
-  Color,
-  FogExp2,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  MathUtils,
   PerspectiveCamera,
-  PointLight,
   Raycaster,
   Scene,
   SRGBColorSpace,
   Vector2,
   WebGLRenderer,
 } from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Project } from '../data/schema.ts';
-import { ProjectNodes } from './ProjectNodes.ts';
-import { createStarfield } from './Starfield.ts';
-
-const MAX_PIXEL_RATIO = 2;
+import { Carousel } from './Carousel.ts';
+import { CARD_WIDTH, Cards } from './Cards.ts';
+import { detectQuality } from './quality.ts';
+import { createSky, SKY } from './Sky.ts';
+import { World } from './World.ts';
 
 export interface ExperienceEvents {
+  /** The front card was clicked (or the panel should close with null). */
   onSelect: (id: string | null) => void;
+  /** The project in front changed. */
+  onFocus?: (id: string) => void;
+  /** First user interaction with the carousel. */
+  onInteract?: () => void;
 }
+
+/** Live-tunable layout (exposed in the dev debug panel). */
+const tunables = {
+  cameraHeight: 12,
+  pitchDeg: 14,
+  fovDeg: 45,
+  /** Share of the screen width taken by the front card (landscape / portrait). */
+  cardScreenWidth: 0.52,
+  cardScreenWidthPortrait: 0.84,
+  /** Spacing between cards, relative to their width (1 = touching). */
+  cardGap: 1.06,
+  /** Vertical offset of the ring, relative to its radius. */
+  cardHeight: 0,
+  /** Resting fold of the cards (0 = flat). */
+  cardCurve: 0.04,
+  /** Card opacity, so the decor shows through (1 = opaque). */
+  cardOpacity: 0.85,
+  /** How long the disc trails behind the cards (higher = tighter). */
+  discFollow: 3,
+  tiltDeg: 10,
+};
+
+const DRAG_THRESHOLD = 6;
 
 export class Experience {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(50, 1, 0.1, 400);
-  private readonly controls: OrbitControls;
+  private readonly camera = new PerspectiveCamera(55, 1, 0.1, 800);
   private readonly clock = new Clock();
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2(Number.POSITIVE_INFINITY, 0);
-  private readonly nodes: ProjectNodes;
+  private readonly carousel: Carousel;
+  private readonly cards: Cards;
+  private readonly world: World;
+  /** Follows the camera position (not its rotation), synced in tick. */
+  private readonly sky = createSky();
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly quality = detectQuality();
+  private pixelRatio: number;
   private pointerDirty = false;
+  private drag: { x: number; y: number; moved: boolean; id: number } | null = null;
+  private focusedIndex = -1;
+  private interacted = false;
+  private frameTimes = { sum: 0, count: 0 };
   private debug?: { update(): void };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    projects: Project[],
+    private readonly projects: Project[],
     private readonly events: ExperienceEvents,
   ) {
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: this.quality.antialias,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.setClearColor(0x05060a);
+    this.renderer.setClearColor(SKY.fog);
+    this.pixelRatio = Math.min(window.devicePixelRatio, this.quality.maxPixelRatio);
 
-    this.scene.fog = new FogExp2(0x05060a, 0.012);
-    this.camera.position.set(0, 6, 18);
+    this.scene.fog = new Fog(SKY.fog, 45, 170);
+    this.scene.add(new HemisphereLight('#b9c6ff', '#5a3d3d', 1.6));
+    const sun = new DirectionalLight('#ffd2b0', 2.2);
+    sun.position.set(-40, 60, 30);
+    this.scene.add(sun);
 
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
-    this.controls.enablePan = false;
-    this.controls.minDistance = 8;
-    this.controls.maxDistance = 40;
+    this.carousel = new Carousel(projects.length);
+    this.world = new World(projects, this.quality.density);
+    this.cards = new Cards(projects, this.renderer.capabilities.getMaxAnisotropy());
+    this.camera.add(this.cards.group);
+    this.scene.add(this.world.group, this.camera, this.sky);
 
-    this.scene.add(new AmbientLight(0xffffff, 0.3));
-    const core = new PointLight(new Color(0x8f9bff), 60, 0, 2);
-    this.scene.add(core);
-
-    this.nodes = new ProjectNodes(projects);
-    this.scene.add(this.nodes.group, createStarfield());
-
+    canvas.addEventListener('pointerdown', this.handlePointerDown);
     canvas.addEventListener('pointermove', this.handlePointerMove);
-    canvas.addEventListener('click', this.handleClick);
+    canvas.addEventListener('pointerup', this.handlePointerUp);
+    canvas.addEventListener('pointercancel', this.handlePointerUp);
+    canvas.addEventListener('pointerleave', this.handlePointerLeave);
+    canvas.addEventListener('wheel', this.handleWheel, { passive: false });
+    window.addEventListener('keydown', this.handleKey);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -76,71 +115,218 @@ export class Experience {
 
     if (import.meta.env.DEV) {
       import('./debug.ts').then(async ({ setupDebug }) => {
-        this.debug = await setupDebug(this.renderer);
+        const debug = await setupDebug(this.renderer);
+        const folder = debug.gui.addFolder('Layout');
+        folder.add(tunables, 'cameraHeight', 2, 40, 0.5);
+        folder.add(tunables, 'pitchDeg', 0, 60, 0.5);
+        folder.add(tunables, 'fovDeg', 30, 90, 1);
+        folder.add(tunables, 'cardScreenWidth', 0.2, 1, 0.01);
+        folder.add(tunables, 'cardScreenWidthPortrait', 0.3, 1, 0.01);
+        folder.add(tunables, 'cardGap', 0.9, 1.6, 0.01);
+        folder.add(tunables, 'cardHeight', -0.5, 0.5, 0.01);
+        folder.add(tunables, 'cardCurve', -0.2, 0.2, 0.005);
+        folder.add(tunables, 'cardOpacity', 0.3, 1, 0.01);
+        folder.add(tunables, 'discFollow', 0.5, 20, 0.1);
+        folder.add(tunables, 'tiltDeg', -30, 30, 0.5);
+        folder.onChange(() => this.applyLayout());
+        folder.add({ quality: this.quality.tier }, 'quality').disable();
+        this.debug = debug;
       });
     }
 
-    // setAnimationLoop uses rAF, so rendering pauses automatically in background tabs.
     this.renderer.setAnimationLoop(this.tick);
   }
 
+  /** Rotate to a project and report it as selected (or close with null). */
   select(id: string | null): void {
-    this.nodes.setSelected(id);
+    if (id === null) return;
+    const index = this.projects.findIndex((p) => p.id === id);
+    if (index >= 0) this.carousel.goTo(index);
   }
 
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
-    this.canvas.removeEventListener('click', this.handleClick);
-    this.controls.dispose();
-    this.nodes.dispose();
+    this.canvas.removeEventListener('pointerup', this.handlePointerUp);
+    this.canvas.removeEventListener('pointercancel', this.handlePointerUp);
+    this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    this.canvas.removeEventListener('wheel', this.handleWheel);
+    window.removeEventListener('keydown', this.handleKey);
+    this.cards.dispose();
+    this.world.dispose();
     this.renderer.dispose();
   }
 
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (w === 0 || h === 0) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.applyLayout();
   }
 
+  private applyLayout(): void {
+    const { camera } = this;
+    const portrait = camera.aspect < 1;
+    camera.fov = portrait ? Math.max(tunables.fovDeg, 70) : tunables.fovDeg;
+    camera.position.set(0, tunables.cameraHeight, 0);
+    camera.rotation.set(-MathUtils.degToRad(tunables.pitchDeg), 0, 0);
+    camera.updateProjectionMatrix();
+    // Size the ring from the screen: the front card takes a fixed share of the width, so a
+    // laptop shows ~3 cards (the two outer ones cut by the edges), whatever the resolution.
+    const share = portrait ? tunables.cardScreenWidthPortrait : tunables.cardScreenWidth;
+    const radius = CARD_WIDTH / (2 * share * Math.tan(this.halfHorizontalFov));
+    this.cards.setLayout({
+      radius,
+      gap: tunables.cardGap,
+      height: tunables.cardHeight * radius,
+      curve: tunables.cardCurve,
+      opacity: tunables.cardOpacity,
+      tilt: MathUtils.degToRad(tunables.tiltDeg),
+    });
+  }
+
+  private get halfHorizontalFov(): number {
+    const halfV = MathUtils.degToRad(this.camera.fov) / 2;
+    return Math.atan(Math.tan(halfV) * this.camera.aspect);
+  }
+
+  // —— Input ————————————————————————————————————————————————————————————————
+
+  private readonly handlePointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    this.canvas.setPointerCapture(event.pointerId);
+    this.drag = { x: event.clientX, y: event.clientY, moved: false, id: event.pointerId };
+    this.carousel.beginDrag();
+    this.canvas.classList.add('is-grabbing');
+  };
+
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    this.setPointer(event);
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      this.events.onSelect(null);
+      this.markInteracted();
+    }
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    // Project the motion on the tilted ring direction (screen y points down).
+    const tilt = MathUtils.degToRad(tunables.tiltDeg);
+    const along = dx * Math.cos(tilt) - dy * Math.sin(tilt);
+    const pixelsPerCard = Math.max(220, this.canvas.clientWidth * 0.28);
+    this.carousel.drag(-along / pixelsPerCard, event.timeStamp);
+  };
+
+  private readonly handlePointerUp = (event: PointerEvent): void => {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    this.drag = null;
+    this.canvas.classList.remove('is-grabbing');
+    this.carousel.endDrag(event.timeStamp);
+    if (!drag.moved && event.type === 'pointerup') this.handleClick();
+  };
+
+  private readonly handlePointerLeave = (): void => {
+    this.pointer.set(Number.POSITIVE_INFINITY, 0);
+    this.pointerDirty = true;
+  };
+
+  private readonly handleWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    const scale = event.deltaMode === 1 ? 0.05 : 0.0025;
+    this.carousel.scroll(delta * scale);
+    this.markInteracted();
+  };
+
+  private readonly handleKey = (event: KeyboardEvent): void => {
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea')) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') this.carousel.step(1);
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') this.carousel.step(-1);
+    else return;
+    event.preventDefault();
+    this.markInteracted();
+  };
+
+  private handleClick(): void {
+    const index = this.pick();
+    if (index < 0) return;
+    if (index === this.carousel.index) this.events.onSelect(this.projects[index]!.id);
+    else this.carousel.goTo(index);
+  }
+
+  private setPointer(event: PointerEvent): void {
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.set(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
     );
-    // Raycast once per frame at most, not once per pointer event.
     this.pointerDirty = true;
-  };
-
-  private readonly handleClick = (): void => {
-    this.events.onSelect(this.pick());
-  };
-
-  private pick(): string | null {
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hit = this.raycaster.intersectObjects(this.nodes.pickables, false)[0];
-    return (hit?.object.userData.projectId as string | undefined) ?? null;
   }
+
+  private pick(): number {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hit = this.raycaster.intersectObjects(this.cards.pickables, false)[0];
+    return (hit?.object.userData.index as number | undefined) ?? -1;
+  }
+
+  private markInteracted(): void {
+    if (this.interacted) return;
+    this.interacted = true;
+    this.events.onInteract?.();
+  }
+
+  // —— Loop ———————————————————————————————————————————————————————————————————
 
   private readonly tick = (): void => {
     const delta = Math.min(this.clock.getDelta(), 0.1);
-    const elapsed = this.clock.elapsedTime;
+    const animate = !this.reducedMotion.matches;
 
-    if (this.pointerDirty) {
+    this.carousel.update(delta, !animate);
+
+    if (this.pointerDirty && !this.drag?.moved) {
+      // Raycast once per frame at most, never while dragging.
       this.pointerDirty = false;
-      const id = this.pick();
-      this.nodes.setHovered(id);
-      this.canvas.style.cursor = id ? 'pointer' : '';
+      const index = this.pick();
+      this.cards.setHovered(index);
+      this.canvas.style.cursor = index >= 0 ? 'pointer' : '';
     }
 
-    this.controls.update(delta);
-    this.nodes.update(elapsed, delta, !this.reducedMotion.matches);
+    const halfFov = this.halfHorizontalFov;
+    this.cards.update(this.carousel, delta, animate, halfFov);
+    // The pitched camera sees a wider ground angle near the bottom corners: add a margin.
+    this.world.update(this.carousel, delta, animate, halfFov + 0.35, tunables.discFollow);
+    this.sky.position.copy(this.camera.position);
+
+    const focused = this.carousel.index;
+    if (focused !== this.focusedIndex) {
+      this.focusedIndex = focused;
+      this.events.onFocus?.(this.projects[focused]!.id);
+    }
+
     this.renderer.render(this.scene, this.camera);
     this.debug?.update();
+    this.adaptResolution(delta);
   };
+
+  /** Lowers the pixel ratio step by step if the average frame stays slow. */
+  private adaptResolution(delta: number): void {
+    this.frameTimes.sum += delta;
+    this.frameTimes.count++;
+    if (this.frameTimes.sum < 2) return;
+    const average = this.frameTimes.sum / this.frameTimes.count;
+    this.frameTimes = { sum: 0, count: 0 };
+    if (average > 1 / 45 && this.pixelRatio > 1) {
+      this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
+      this.resize();
+    }
+  }
 }

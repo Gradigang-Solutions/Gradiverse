@@ -12,6 +12,7 @@
   "featured": true,
   "media": {},
   "scene": {
-    "accent": "#4fd1c5"
+    "accent": "#4fd1c5",
+    "decor": "peaks"
   }
 }

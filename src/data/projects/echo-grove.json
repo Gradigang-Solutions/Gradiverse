@@ -1,0 +1,18 @@
+{
+  "id": "echo-grove",
+  "name": "Echo Grove",
+  "tagline": "Ambient soundscapes you can walk through.",
+  "description": "Placeholder audio project, represented by a dense forest.",
+  "url": "https://example.com/echo-grove",
+  "year": 2025,
+  "status": "beta",
+  "kind": "audio",
+  "stack": ["Web Audio"],
+  "tags": ["music", "placeholder"],
+  "featured": false,
+  "media": {},
+  "scene": {
+    "accent": "#7c83ff",
+    "decor": "forest"
+  }
+}

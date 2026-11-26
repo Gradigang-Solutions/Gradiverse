@@ -40,6 +40,8 @@ export const projectSchema = z.strictObject({
   scene: z.strictObject({
     /** Hex color used for the object's emissive accent and UI highlights. */
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    /** Decor of the project's slice of the world disc (see src/scene/decors.ts). */
+    decor: z.enum(['city', 'port', 'forest', 'peaks', 'meadow']),
   }),
 });
 
