@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#05060a" />
+    <meta
+      name="description"
+      content="Gradiverse — every publicly deployed project from Gradigang Solutions, in one 3D universe."
+    />
+    <title>Gradiverse · Gradigang Solutions</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <header class="brand">
+      <h1>Gradiverse</h1>
+      <p>Gradigang Solutions</p>
+    </header>
+
+    <!-- Always-present DOM list: accessibility, SEO and the no-WebGL fallback. -->
+    <nav class="project-list" aria-label="Projects">
+      <ul id="project-list"></ul>
+    </nav>
+
+    <aside id="project-panel" class="project-panel" hidden aria-live="polite"></aside>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

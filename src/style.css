@@ -1,0 +1,179 @@
+:root {
+  --bg: #05060a;
+  --fg: #e8ecf4;
+  --muted: #8a93a6;
+  --surface: rgb(16 19 28 / 72%);
+  --border: rgb(255 255 255 / 8%);
+  --accent: #4fd1c5;
+  --radius: 14px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  overflow: hidden;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.brand {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  pointer-events: none;
+}
+.brand h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.brand p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+}
+
+.project-list {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  max-width: min(320px, calc(100vw - 48px));
+}
+.project-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.project-list button {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+.project-list button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--accent));
+  box-shadow: 0 0 10px var(--dot, var(--accent));
+}
+.project-list button:hover,
+.project-list button:focus-visible,
+.project-list button[aria-current='true'] {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.project-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 48px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  border-top: 2px solid var(--panel-accent, var(--accent));
+}
+.project-panel h2 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
+}
+.project-panel .meta {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.project-panel p {
+  line-height: 1.5;
+  font-size: 0.9rem;
+}
+.project-panel .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 12px 0;
+  list-style: none;
+}
+.project-panel .chips li {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.project-panel .links {
+  display: flex;
+  gap: 12px;
+}
+.project-panel a {
+  color: var(--panel-accent, var(--accent));
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.project-panel .close {
+  all: unset;
+  cursor: pointer;
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--muted);
+  font-size: 1.2rem;
+}
+
+/* Phones: list on top of the panel, both full width. */
+@media (max-width: 640px) {
+  .brand {
+    top: 16px;
+    left: 16px;
+  }
+  .project-list {
+    left: 16px;
+    bottom: auto;
+    top: 76px;
+  }
+  .project-panel {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

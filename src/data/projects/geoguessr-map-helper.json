@@ -1,0 +1,17 @@
+{
+  "id": "geoguessr-map-helper",
+  "name": "GeoGuessr Map Helper",
+  "tagline": "Quickly visualize GeoGuessr meta on a map.",
+  "description": "A web tool to explore GeoGuessr meta clues directly on a world map.",
+  "url": "https://geoguessrmaphelper.web.app",
+  "year": 2025,
+  "status": "live",
+  "kind": "tool",
+  "stack": ["Web", "Firebase"],
+  "tags": ["geoguessr", "maps"],
+  "featured": true,
+  "media": {},
+  "scene": {
+    "accent": "#4fd1c5"
+  }
+}
