@@ -38,6 +38,7 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 | `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`    |
 | `media.model`  | optional, `projects/<id>/model.glb` in `public/`                |
 | `scene.accent` | `#rrggbb`, the project's signature color (see art direction)    |
+| `scene.decor`  | `city` · `port` · `forest` · `peaks` · `meadow` (placeholder)   |
 
 Template:
 
@@ -55,7 +56,7 @@ Template:
   "tags": [],
   "featured": false,
   "media": {},
-  "scene": { "accent": "#4fd1c5" }
+  "scene": { "accent": "#4fd1c5", "decor": "city" }
 }
 ```
 
@@ -66,15 +67,23 @@ is the single source of truth.
 
 _Status: initial direction, to be refined as the scene evolves._
 
-- **Universe metaphor**: the portfolio is a small universe. Each project is a celestial object
-  orbiting a central light; the scene is dark (`#05060a`), with fog and a starfield.
-- **Accent color**: one saturated color per project, readable on the dark background
-  (lightness ~60–75 %). Avoid reusing an accent already taken by another project — check
-  `grep -h accent src/data/projects/*.json`. It drives the emissive glow and the UI highlight.
-- **Shapes**: low-poly, flat-shaded, slightly emissive. Silhouette first: the object should be
-  recognizable as "this project" at small size. Default is the shared icosahedron orb.
-- **Custom model** (`media.model`): stylized, not realistic; fits in a ~2-unit bounding sphere,
-  centered at the origin, Y up. No baked lighting that fights the scene lights.
+The full concept is in `AGENTS.md` ("Visual concept"). In short:
+
+- **Card**: each project is a streaming-style card (big image, title, tagline) on a tilted ring
+  around the viewer. The cover (`media.cover`, 16:9) is the key art; keep text out of it, the
+  title and tagline are drawn on top. Without a cover, a placeholder is drawn from the accent.
+- **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
+  seen from ~10 m high with a dusk sky behind. The decor illustrates the project's theme
+  (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
+  `scene.decor` picks a placeholder builder in `src/scene/decors.ts` until a bespoke decor exists.
+- **Accent color**: one saturated color per project (lightness ~60–75 %). Avoid reusing an
+  accent already taken — check `grep -h accent src/data/projects/*.json`. It drives the
+  placeholder card art, the slice's landmark glow and the UI highlight.
+- **Shapes**: low-poly, flat-shaded, stylized. One accent-coloured **landmark** per slice, far
+  enough (≥ 40 m) to read as a silhouette; props start ≥ ~15 m from the viewer.
+- **Custom decor** (`media.model`): stylized GLB laid out in slice space — the viewer at the
+  origin, the slice centred on -Z, 60° wide, from 7 m to 95 m, Y up, ground at y = 0. No baked
+  lighting that fights the scene lights.
 - **Typography / UI**: UI stays in the DOM (`src/ui/`), dark glass panels, accent used sparingly.
 - **Motion**: slow and calm. Everything must respect `prefers-reduced-motion`.
 
@@ -100,7 +109,7 @@ Check each item before adding 3D assets:
 
 1. `pnpm validate` — schema, id/file-name match, duplicate ids, missing assets.
 2. `pnpm dev` and check: the project appears in the list and in the scene, hover/click opens
-   the panel, the links work, the stats panel shows no big jump in draw calls / triangles.
+   the panel, the links work, its slice decor appears under the card, the stats panel shows no big jump in draw calls / triangles.
 3. `pnpm build && pnpm lint && pnpm format:check`.
 4. Branch `feat/add-<id>`, commit in English (e.g. `Add <name> to the portfolio`), push and open
    the PR right away.

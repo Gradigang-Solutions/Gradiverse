@@ -25,7 +25,13 @@ function hasWebGL2(): boolean {
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 if (hasWebGL2()) {
   const { Experience } = await import('./scene/Experience.ts');
-  experience = new Experience(canvas, projects, { onSelect: select });
+  document.body.classList.add('has-webgl');
+  const hint = document.querySelector<HTMLElement>('#hint')!;
+  hint.hidden = false;
+  experience = new Experience(canvas, projects, {
+    onSelect: (id) => showProjectPanel(id ? byId.get(id) : undefined, () => select(null)),
+    onInteract: () => hint.classList.add('is-gone'),
+  });
 } else {
   canvas.remove();
   document.body.classList.add('no-webgl');

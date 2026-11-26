@@ -1,0 +1,94 @@
+# Gradiverse — agent guide
+
+The 3D portfolio of Gradigang Solutions: every publicly deployed project of the org, shown in a
+single three.js scene. Static site (Vite + TypeScript + three.js, no framework), deployed to
+GitHub Pages. See `README.md` for scripts and structure, and the `add-portfolio-item` skill
+(`.claude/skills/add-portfolio-item/SKILL.md`) to add or edit a project.
+
+## Visual concept
+
+The page is one continuous, rotating panorama made of two layers that turn **together**.
+
+### 1. Floating project cards (foreground)
+
+- One card per project, in a streaming-platform style (Netflix-like): a large, bold **image**
+  first, very little text — **a title and a one-line tagline**, plus a small kind/year pill.
+- The cards **surround the viewer**: they sit on a cylinder centred on the camera, so the card
+  in front faces us and the neighbours curve away on each side.
+- Cards are **big**: on a laptop only ~3 are on screen — the front one (about half the screen
+  width) and the two neighbours cut by the screen edges. The ring radius is derived from the
+  screen width (`cardScreenWidth`), not fixed.
+- The ring is **tilted** for style: cards enter from the **top-right** of the screen and leave
+  through the **bottom-left** (and the opposite way when rotating backwards).
+- Interaction: **grab and drag** (mouse/touch) along that tilted direction, with an ultra-smooth
+  eased rotation, inertia on release, and snapping to the nearest card. Wheel and arrow keys
+  also rotate. Rotation works in both directions and **loops** forever.
+- Cards **deform with speed** (bend / shear in the vertex shader) to sell the motion, and relax
+  back to flat when the carousel settles.
+- Cards have **sharp corners and no border**, with a very slight resting fold (edges towards
+  the viewer, `cardCurve`). The front card is highlighted (bigger, brighter); the others are dimmed.
+  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them. Clicking it opens the project
+  panel (DOM); clicking a side card rotates to it.
+
+### 2. The world disc (background)
+
+- Below the cards, the viewer stands above a ground split into **slices, one per project**.
+  Each slice holds a small **3D decor tied to the project** (e.g. a Hong-Kong-like mini city
+  for the Chinese-learning site, an Edo-era Japanese harbour for the Japanese one, a
+  monster-catching meadow for the creature mini-game…).
+- Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
+  visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
+  the horizon shows).
+- The disc rotates **with** the cards, but **trails slightly behind** them (`discFollow`): that
+  lag between the two layers sells the idea that the world turns around a still viewer, not
+  that the camera turns. Once settled, the slice in front belongs to the card in front.
+- Slices are **wide** (60°): the front slice fills most of the view, with only part of the two
+  neighbouring slices visible on each side.
+- It does not have to be a true disc. **A slice has a fixed angular size** (`ZONE_ANGLE`);
+  adding projects never shrinks the existing slices. Slices are placed relative to the current
+  position (a "virtual" disc), so any number of projects works.
+
+### Performance strategy
+
+Smoothness is the priority — the rotation must never stutter.
+
+- **Only render what is visible**: the rotation model tells exactly which slices and cards
+  are in view; everything else is hidden (`visible = false`, no draw calls).
+- **Progressive loading**: a slice's decor is built lazily, at most one per frame, when it comes
+  close to the view, then rises into place. Heavy decors (GLB) will load the same way.
+- **Quality tiers** (`src/scene/quality.ts`): weaker devices get fewer props, a lower pixel
+  ratio and no MSAA; the pixel ratio also adapts at runtime if frames get slow.
+- Shared geometries/materials, `InstancedMesh` for repeated props, no per-frame allocations.
+  The rest of the three.js budget is in the `add-portfolio-item` skill.
+
+## Code map
+
+```
+src/scene/
+  Experience.ts   renderer, camera rig, input (drag / wheel / keys), main loop
+  Carousel.ts     rotation model: target/current position, inertia, snapping, looping
+  Cards.ts        card ring (canvas-drawn textures + bend shader), parented to the camera
+  World.ts        virtual disc: slices placement, visibility culling, lazy build
+  decors.ts       placeholder decor builders, one per `scene.decor` value
+  Sky.ts          gradient sky dome + fog colours
+  quality.ts      device tier detection
+  debug.ts        dev-only stats + lil-gui (camera / ring tunables)
+src/ui/           DOM: accessible project list (also the no-WebGL fallback) and project panel
+src/data/         schema + one JSON per project
+```
+
+## Status
+
+First version: **placeholders only**. 8 projects (`tags` contain `placeholder` for the fake
+ones), cards drawn on a canvas from the JSON data, and decors made of procedural low-poly
+primitives (`city`, `port`, `forest`, `peaks`, `meadow`). Next steps: real cover images,
+bespoke decor per project (GLB), tuning of the camera and ring, loading/unloading of far
+slices when the project count grows.
+
+## Conventions
+
+- Code, comments, commits and PRs in English. No Claude co-author line in commits.
+- Respect `prefers-reduced-motion` (no deformation, no rise animation, snappier easing).
+- The DOM list must keep working without WebGL.
+- When the schema, art direction or perf rules change, update the `add-portfolio-item` skill and
+  this file in the same PR.

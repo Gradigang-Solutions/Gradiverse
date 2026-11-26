@@ -1,0 +1,18 @@
+{
+  "id": "mandarin-streets",
+  "name": "Mandarin Streets",
+  "tagline": "Learn Chinese by wandering neon-lit streets.",
+  "description": "Placeholder for the Chinese learning site. Its slice of the world will be a small Hong Kong-inspired city.",
+  "url": "https://example.com/mandarin-streets",
+  "year": 2026,
+  "status": "beta",
+  "kind": "web",
+  "stack": ["TypeScript"],
+  "tags": ["language", "chinese", "placeholder"],
+  "featured": true,
+  "media": {},
+  "scene": {
+    "accent": "#ff5d73",
+    "decor": "city"
+  }
+}

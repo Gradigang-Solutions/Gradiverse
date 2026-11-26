@@ -1,0 +1,18 @@
+{
+  "id": "edo-harbor",
+  "name": "Edo Harbor",
+  "tagline": "Learn Japanese one dock at a time.",
+  "description": "Placeholder for the Japanese learning site. Its slice of the world will be an Edo-era Japanese harbour.",
+  "url": "https://example.com/edo-harbor",
+  "year": 2026,
+  "status": "beta",
+  "kind": "web",
+  "stack": ["TypeScript"],
+  "tags": ["language", "japanese", "placeholder"],
+  "featured": true,
+  "media": {},
+  "scene": {
+    "accent": "#ffb347",
+    "decor": "port"
+  }
+}

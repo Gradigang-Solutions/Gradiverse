@@ -1,0 +1,18 @@
+{
+  "id": "tide-planner",
+  "name": "Tide Planner",
+  "tagline": "Plan your coastal trips around the tides.",
+  "description": "Placeholder mobile app, represented by a small fishing harbour.",
+  "url": "https://example.com/tide-planner",
+  "year": 2024,
+  "status": "beta",
+  "kind": "mobile",
+  "stack": ["React Native"],
+  "tags": ["sea", "placeholder"],
+  "featured": false,
+  "media": {},
+  "scene": {
+    "accent": "#4fc3f7",
+    "decor": "port"
+  }
+}
