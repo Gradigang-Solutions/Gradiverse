@@ -1,7 +1,6 @@
 import {
   CanvasTexture,
   CatmullRomCurve3,
-  Euler,
   ExtrudeGeometry,
   Group,
   Matrix4,
@@ -19,7 +18,9 @@ import {
   type AtlasCell,
   type DecorContext,
   facing,
+  frame,
   Kit,
+  limb,
   mergeParts,
   polar,
   Quads,
@@ -513,22 +514,6 @@ function samurai(kit: Kit): void {
   limb(kit, [x, 1.0, 0.05], [x + 0.05, 0.68, -1.0], 0.08, C.darkWood); // scabbard
 }
 
-/** A box of square section `thickness` stretched from point `a` to point `b` (frame space). */
-function limb(
-  kit: Kit,
-  a: [number, number, number],
-  b: [number, number, number],
-  thickness: number,
-  color: string,
-): void {
-  const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const length = direction.length();
-  const rotation = new Euler().setFromQuaternion(
-    new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize()),
-  );
-  kit.part('box', a[0], a[1], a[2], thickness, length, thickness, color, rotation);
-}
-
 /** Shigaraki-style tanuki: round belly, straw hat, sake bottle. */
 function tanuki(kit: Kit, size: number): void {
   const s = size / 1.7;
@@ -785,24 +770,6 @@ function torii(ctx: DecorContext, x: number, z: number, rotY: number, scale: num
 function xyz(r: number, angle: number, y: number): [number, number, number] {
   const [x, z] = polar(r, angle);
   return [x, y, z];
-}
-
-/**
- * A local frame on the ground (position + heading): converts local (x, z) to world, so a group
- * of objects can be laid out relative to each other.
- */
-function frame(x0: number, z0: number, rot: number) {
-  const c = Math.cos(rot);
-  const s = Math.sin(rot);
-  const local = (x: number, z: number): Point => [x0 + x * c + z * s, z0 - x * s + z * c];
-  return {
-    rot,
-    local,
-    xyz: (x: number, z: number, y: number): [number, number, number] => {
-      const [wx, wz] = local(x, z);
-      return [wx, y, wz];
-    },
-  };
 }
 
 function insidePolygon(polygon: Point[], x: number, z: number): boolean {

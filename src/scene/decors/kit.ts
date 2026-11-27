@@ -189,6 +189,43 @@ export function accentMaterial(ctx: DecorContext, emissiveIntensity = 0.6): Mesh
   });
 }
 
+/**
+ * A local frame on the ground (position + heading): converts local (x, z) to world, so a group
+ * of objects can be laid out relative to each other.
+ */
+export function frame(x0: number, z0: number, rot: number) {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const local = (x: number, z: number): [x: number, z: number] => [
+    x0 + x * c + z * s,
+    z0 - x * s + z * c,
+  ];
+  return {
+    rot,
+    local,
+    xyz: (x: number, z: number, y: number): [number, number, number] => {
+      const [wx, wz] = local(x, z);
+      return [wx, y, wz];
+    },
+  };
+}
+
+/** A box of square section `thickness` stretched from point `a` to point `b` (frame space). */
+export function limb(
+  kit: Kit,
+  a: [number, number, number],
+  b: [number, number, number],
+  thickness: number,
+  color: string,
+): void {
+  const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const length = direction.length();
+  const rotation = new Euler().setFromQuaternion(
+    new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize()),
+  );
+  kit.part('box', a[0], a[1], a[2], thickness, length, thickness, color, rotation);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Textures (shared, built lazily once)
 
@@ -323,7 +360,16 @@ const primitives = {
   rock: unitRock,
   /** Unlit ball: lanterns. */
   glow: unitBall,
+  /** Unlit box: neon strips, lit windows, screens. */
+  glowBox: unitBox,
+  /** Unlit cylinder: neon rings, light beams, wheel hubs. */
+  glowCylinder: unitCylinder,
 };
+
+/** Unlit primitives (`glow*`) ignore the scene lights: they read as light sources at dusk. */
+function isGlow(primitive: Primitive): boolean {
+  return primitive.startsWith('glow');
+}
 
 export interface PartRotation {
   x?: number;
@@ -389,7 +435,7 @@ export class Kit {
     return [...this.buckets].map(([primitive, { matrices, colors }]) =>
       bake(
         primitives[primitive],
-        primitive === 'glow' ? glowMaterial : propMaterial,
+        isGlow(primitive) ? glowMaterial : propMaterial,
         matrices,
         colors,
       ),
@@ -456,11 +502,15 @@ export class Quads {
     return this;
   }
 
-  build(): Mesh | null {
+  /** `unlit`: the quads ignore the lights, for neon signs and screens. */
+  build(unlit = false): Mesh | null {
     if (this.geometries.length === 0) return null;
     const merged = mergeGeometries(this.geometries);
     for (const g of this.geometries) g.dispose();
-    return new Mesh(merged, new MeshLambertMaterial({ map: this.atlas, side: DoubleSide }));
+    const material = unlit
+      ? new MeshBasicMaterial({ map: this.atlas, side: DoubleSide })
+      : new MeshLambertMaterial({ map: this.atlas, side: DoubleSide });
+    return new Mesh(merged, material);
   }
 }
 
@@ -484,7 +534,9 @@ export function disposeDecor(group: Group): void {
     if (object instanceof InstancedMesh) object.dispose();
     else if (object instanceof Mesh) {
       if (!object.userData.shared) object.geometry.dispose();
-      (object.material as Material).dispose();
+      // Extruded shapes may carry one material per group (caps, walls).
+      const materials = object.material as Material | Material[];
+      for (const material of Array.isArray(materials) ? materials : [materials]) material.dispose();
     }
   });
 }

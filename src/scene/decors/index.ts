@@ -1,5 +1,6 @@
 import { kanjiHarbor } from './kanjiHarbor.ts';
 import type { DecorBuilder, DecorKind } from './kit.ts';
+import { meloCity } from './meloCity.ts';
 import { placeholders } from './placeholders.ts';
 
 export { disposeDecor, SLICE_INNER, SLICE_OUTER } from './kit.ts';
@@ -11,4 +12,5 @@ export { disposeDecor, SLICE_INNER, SLICE_OUTER } from './kit.ts';
 export const decorBuilders: Record<DecorKind, DecorBuilder> = {
   ...placeholders,
   'kanji-harbor': kanjiHarbor,
+  'melo-city': meloCity,
 };

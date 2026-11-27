@@ -73,6 +73,7 @@ src/scene/
     kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
+    meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
   Sky.ts          gradient sky dome + fog colours
   quality.ts      device tier detection
   debug.ts        dev-only stats + lil-gui (camera / ring tunables)
@@ -82,8 +83,8 @@ src/data/         schema + one JSON per project
 
 ## Status
 
-First real project: **Kanji Battle**, with a bespoke procedural decor (`kanji-harbor`). The
-other 7 entries are placeholders (`tags` contain `placeholder`), cards are drawn on a canvas
+Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour) and
+**MeloMatch** (bespoke decor `melo-city`, a neon night city). The other 7 entries are placeholders (`tags` contain `placeholder`), cards are drawn on a canvas
 from the JSON data, and placeholder decors are generic low-poly primitives. Next steps: real
 projects replacing the placeholders, cover images, tuning of the camera and ring,
 loading/unloading of far slices when the project count grows.

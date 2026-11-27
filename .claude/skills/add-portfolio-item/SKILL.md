@@ -31,24 +31,24 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field          | Rule                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `id`           | kebab-case, **equals the file name**                                                                                 |
-| `name`         | ≤ 40 chars, the product's display name                                                                               |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                       |
-| `description`  | 1–4 sentences, ≤ 600 chars, English                                                                                  |
-| `url`          | public https deployment                                                                                              |
-| `repo`         | optional, public repos only                                                                                          |
-| `year`         | year of first public release                                                                                         |
-| `status`       | `live` · `beta` · `archived`                                                                                         |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                 |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                      |
-| `tags`         | 0–6 lowercase topic tags                                                                                             |
-| `featured`     | `true` only for the few flagship projects                                                                            |
-| `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`                                                         |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                     |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                         |
-| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`) |
+| Field          | Rule                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | kebab-case, **equals the file name**                                                                                              |
+| `name`         | ≤ 40 chars, the product's display name                                                                                            |
+| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                    |
+| `description`  | 1–4 sentences, ≤ 600 chars, English                                                                                               |
+| `url`          | public https deployment                                                                                                           |
+| `repo`         | optional, public repos only                                                                                                       |
+| `year`         | year of first public release                                                                                                      |
+| `status`       | `live` · `beta` · `archived`                                                                                                      |
+| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                              |
+| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                   |
+| `tags`         | 0–6 lowercase topic tags                                                                                                          |
+| `featured`     | `true` only for the few flagship projects                                                                                         |
+| `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`                                                                      |
+| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                  |
+| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                      |
+| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`) |
 
 Template:
 
@@ -105,16 +105,24 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
 
 Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`, exported as a
 `DecorBuilder`, registered in `src/scene/decors/index.ts` and added to the `scene.decor` enum in
-`src/data/schema.ts`. Reference implementation: `kanjiHarbor.ts`. Tools in `decors/kit.ts`:
+`src/data/schema.ts`. Reference implementations: `kanjiHarbor.ts` (natural shores, a lit dusk
+scene) and `meloCity.ts` (a night scene made of neon). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
-  `pyramid`, `gable`, `cylinder`, `ball`, `rock`, `glow` for unlit lanterns…). `at()` sets an
-  object frame, `part()` adds a primitive in it. One `InstancedMesh` per primitive for the whole
-  slice, so hundreds of objects cost ~10 draw calls.
+  `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
+  `glowCylinder` for lanterns, neon strips, lit windows…). `at()` sets an object frame,
+  `part()` adds a primitive in it. One `InstancedMesh` per primitive for the whole slice, so
+  hundreds of objects cost ~10 draw calls. `frame()` lays out a group of objects in one local
+  frame; `limb()` stretches a box between two points (arms, oars, ropes).
 - `arc` / `arcWall`: flat ground bands and curved walls (quays, shores, water); `polar`,
   `facing` to place things by distance and angle; `washiTexture` for a paper grain.
-- `Quads` + a canvas atlas for textured flat things; `mergeParts` + `accentMaterial` for the
-  landmark (one mesh in the accent colour).
+- `Quads` + a canvas atlas for textured flat things (`build(true)` makes them unlit, for neon
+  signs and screens); `mergeParts` + `accentMaterial` for the landmark (one mesh in the accent
+  colour; any matrix works, e.g. a shear for MeloMatch's skewed equalizer).
+- Night decors: keep the bodies dark and let unlit primitives carry the light; a glowing ground
+  pattern goes in an `emissiveMap` (MeloMatch's Tron grid). Even a city must keep the centre
+  low: tall towers in the far ring and on the sides, low blocks along the axis, or the slice
+  turns into a canyon that hides the landmark and the sky.
 
 Composition rules learned on the first decor (camera 12 m high, pitch 14°):
 
