@@ -104,7 +104,8 @@ function stoneTexture(): CanvasTexture {
   for (let i = 0; i < 5; i++) {
     let [x, y] = [rand() * size, rand() * size];
     const points: [number, number][] = [[x, y]];
-    for (let s = 0; s < 6; s++) points.push([(x += (rand() - 0.5) * 40), (y += (rand() - 0.5) * 40)]);
+    for (let s = 0; s < 6; s++)
+      points.push([(x += (rand() - 0.5) * 40), (y += (rand() - 0.5) * 40)]);
     tiled((dx, dy) => {
       g.beginPath();
       for (const [px, py] of points) g.lineTo(px + dx, py + dy);
