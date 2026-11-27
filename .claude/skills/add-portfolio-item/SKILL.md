@@ -117,9 +117,7 @@ scene), `meloCity.ts` (a night scene made of neon) and `pokeCamp.ts` (a daylight
 whose characters stand right under the front card). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
-  `pyramid`, `gable`, `cylinder`, `ball`, `rock`, the smooth-shaded `orb` for round
-  creatures and faces (flat-shaded balls catch the brown ground light on their lower facets and
-  look dirty up close), and the unlit `glow` (ball), `glowBox`,
+  `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
   `glowCylinder`, `glowCone` for lanterns, neon strips, lit windows, flames…). `at()` sets an object frame,
   `part()` adds a primitive in it. One `InstancedMesh` per primitive for the whole slice, so
   hundreds of objects cost ~10 draw calls. `frame()` lays out a group of objects in one local
