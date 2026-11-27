@@ -364,6 +364,8 @@ const primitives = {
   glowBox: unitBox,
   /** Unlit cylinder: neon rings, light beams, wheel hubs. */
   glowCylinder: unitCylinder,
+  /** Unlit cone: flames. */
+  glowCone: unitCone,
 };
 
 /** Unlit primitives (`glow*`) ignore the scene lights: they read as light sources at dusk. */
