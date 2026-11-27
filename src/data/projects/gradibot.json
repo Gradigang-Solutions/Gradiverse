@@ -4,7 +4,6 @@
   "tagline": "The friendly bot that keeps the community going.",
   "description": "Placeholder chat bot, represented by a compact city block.",
   "url": "https://example.com/gradibot",
-  "year": 2024,
   "status": "beta",
   "kind": "bot",
   "stack": ["Node.js"],

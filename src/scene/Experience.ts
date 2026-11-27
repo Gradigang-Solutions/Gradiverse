@@ -20,8 +20,8 @@ import { createSky, SKY } from './Sky.ts';
 import { World } from './World.ts';
 
 export interface ExperienceEvents {
-  /** The front card was clicked (or the panel should close with null). */
-  onSelect: (id: string | null) => void;
+  /** The front card was clicked: open the project. */
+  onOpen: (id: string) => void;
   /** The project in front changed. */
   onFocus?: (id: string) => void;
   /** First user interaction with the carousel. */
@@ -149,9 +149,8 @@ export class Experience {
     this.renderer.setAnimationLoop(this.tick);
   }
 
-  /** Rotate to a project and report it as selected (or close with null). */
-  select(id: string | null): void {
-    if (id === null) return;
+  /** Rotate to a project. */
+  select(id: string): void {
     const index = this.projects.findIndex((p) => p.id === id);
     if (index >= 0) this.carousel.goTo(index);
   }
@@ -210,6 +209,8 @@ export class Experience {
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
+    // Touch has no hover: pick from where the press happened, not the last pointermove.
+    this.setPointer(event);
     this.canvas.setPointerCapture(event.pointerId);
     this.drag = { x: event.clientX, y: event.clientY, moved: false, id: event.pointerId };
     this.carousel.beginDrag();
@@ -225,7 +226,6 @@ export class Experience {
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     if (!drag.moved) {
       drag.moved = true;
-      this.events.onSelect(null);
       this.markInteracted();
     }
     drag.x = event.clientX;
@@ -269,9 +269,9 @@ export class Experience {
   };
 
   private handleClick(): void {
-    const index = this.pick();
+    const index = this.pick().index;
     if (index < 0) return;
-    if (index === this.carousel.index) this.events.onSelect(this.projects[index]!.id);
+    if (index === this.carousel.index) this.events.onOpen(this.projects[index]!.id);
     else this.carousel.goTo(index);
   }
 
@@ -284,10 +284,13 @@ export class Experience {
     this.pointerDirty = true;
   }
 
-  private pick(): number {
+  private pick(): { index: number; uv?: Vector2 } {
+    // Pointer out of the canvas (set to infinity): an infinite pointer makes a NaN ray, which
+    // three.js still reports as a hit with NaN coordinates.
+    if (!Number.isFinite(this.pointer.x)) return { index: -1 };
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.raycaster.intersectObjects(this.cards.pickables, false)[0];
-    return (hit?.object.userData.index as number | undefined) ?? -1;
+    return { index: (hit?.object.userData.index as number | undefined) ?? -1, uv: hit?.uv };
   }
 
   private markInteracted(): void {
@@ -307,8 +310,8 @@ export class Experience {
     if (this.pointerDirty && !this.drag?.moved) {
       // Raycast once per frame at most, never while dragging.
       this.pointerDirty = false;
-      const index = this.pick();
-      this.cards.setHovered(index);
+      const { index, uv } = this.pick();
+      this.cards.setHovered(index, uv);
       this.canvas.style.cursor = index >= 0 ? 'pointer' : '';
     }
 

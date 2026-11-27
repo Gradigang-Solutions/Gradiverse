@@ -1,16 +1,6 @@
 import './style.css';
 import { projects } from './data/projects.ts';
-import { renderProjectList, showProjectPanel } from './ui/projectUi.ts';
-
-const byId = new Map(projects.map((p) => [p.id, p]));
-let experience: { select(id: string | null): void } | null = null;
-
-function select(id: string | null): void {
-  experience?.select(id);
-  showProjectPanel(id ? byId.get(id) : undefined, () => select(null));
-}
-
-renderProjectList(projects, select);
+import { renderProjectList, setCurrentProject } from './ui/projectUi.ts';
 
 function hasWebGL2(): boolean {
   try {
@@ -28,11 +18,17 @@ if (hasWebGL2()) {
   document.body.classList.add('has-webgl');
   const hint = document.querySelector<HTMLElement>('#hint')!;
   hint.hidden = false;
-  experience = new Experience(canvas, projects, {
-    onSelect: (id) => showProjectPanel(id ? byId.get(id) : undefined, () => select(null)),
+  const experience = new Experience(canvas, projects, {
+    onOpen: (id) => {
+      const project = projects.find((p) => p.id === id);
+      if (project) window.open(project.url, '_blank', 'noopener,noreferrer');
+    },
+    onFocus: setCurrentProject,
     onInteract: () => hint.classList.add('is-gone'),
   });
+  renderProjectList(projects, (id) => experience.select(id));
 } else {
   canvas.remove();
   document.body.classList.add('no-webgl');
+  renderProjectList(projects);
 }

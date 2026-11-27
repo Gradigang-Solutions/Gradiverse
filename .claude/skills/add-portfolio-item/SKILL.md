@@ -16,7 +16,7 @@ One project = one JSON file in `src/data/projects/<id>.json`, validated by `src/
 - The project has a **public deployment URL** (https). No deployment → not in the portfolio.
 - Look it up in the org: `gh repo view Gradigang-Solutions/<repo> --json description,homepageUrl,visibility,languages`.
   Some projects live on a member's personal account, and many have a local clone next to this
-  repo (`../<repo>`): read its README, `package.json` files and git log (first commit → `year`).
+  repo (`../<repo>`): read its README, `package.json` files and git log.
 - Deployment URLs are rarely in the repo (`homepageUrl` is often empty): ask the user.
 - `repo` is only filled when the repository is **public**. Never link a private repo.
 
@@ -36,16 +36,15 @@ Write down the palette you extract (hex values) as named constants at the top of
 | `id`           | kebab-case, **equals the file name**                                                                                              |
 | `name`         | ≤ 40 chars, the product's display name                                                                                            |
 | `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                    |
-| `description`  | 1–4 sentences, ≤ 600 chars, English                                                                                               |
+| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                    |
 | `url`          | public https deployment                                                                                                           |
 | `repo`         | optional, public repos only                                                                                                       |
-| `year`         | year of first public release                                                                                                      |
 | `status`       | `live` · `beta` · `archived`                                                                                                      |
 | `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                              |
 | `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                   |
 | `tags`         | 0–6 lowercase topic tags                                                                                                          |
 | `featured`     | `true` only for the few flagship projects                                                                                         |
-| `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`                                                                      |
+| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                     |
 | `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                  |
 | `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                      |
 | `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`) |
@@ -59,7 +58,6 @@ Template:
   "tagline": "What it does, in one line.",
   "description": "A few sentences about the project.",
   "url": "https://my-project.example.com",
-  "year": 2026,
   "status": "live",
   "kind": "web",
   "stack": ["TypeScript"],
@@ -79,9 +77,18 @@ _Status: initial direction, to be refined as the scene evolves._
 
 The full concept is in `AGENTS.md` ("Visual concept"). In short:
 
-- **Card**: each project is a streaming-style card (big image, title, tagline) on a tilted ring
-  around the viewer. The cover (`media.cover`, 16:9) is the key art; keep text out of it, the
-  title and tagline are drawn on top. Without a cover, a placeholder is drawn from the accent.
+- **Card**: each project is a streaming-style card on a tilted ring around the viewer. The image
+  is a **screenshot of the app** (`media.cover`, 16:9). A black arc (an elliptical fade centred on the
+  top-right corner) covers the left and bottom of the card and carries the title and
+  tagline in the bottom-left; the top-right of the screenshot stays clear. Clicking the front
+  card opens `url` directly (no info panel). Without a cover, a placeholder art is drawn from
+  the accent.
+- **Cover screenshot**: the live site's landing / most representative screen, 16:9, captured at
+  1280×720 CSS px with a 1.5 device scale factor, then resized to **1600×900 WebP** (≈ q82).
+  Headless Chrome does it in one command:
+  `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1280,720 --force-device-scale-factor=1.5 --virtual-time-budget=8000 --screenshot=out.png <url>`
+  then `magick out.png -resize 1600x900 -quality 82 public/projects/<id>/cover.webp`. Keep the
+  hero of the page in the top-right half: the bottom-left gets darkened by the arc.
 - **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
   seen from ~10 m high with a dusk sky behind. The decor illustrates the project's theme
   (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
@@ -169,7 +176,7 @@ Check each item before adding 3D assets:
   (KTX2/`--texture-compress ktx2` once the KTX2 loader is wired in).
   Budget: **≤ 300 KB per model, ≤ 20k triangles**, ≤ 2 materials, 1 mesh when possible.
 - **Textures**: power-of-two sizes, **≤ 1024 px** (512 px is usually enough at portfolio scale), WebP/KTX2.
-- **Covers**: WebP/AVIF, ≤ 1200 px wide, ≤ 150 KB.
+- **Covers**: WebP, 1600×900, ≤ 150 KB (loaded after the first paint; the placeholder art shows meanwhile).
 - **Draw calls**: share geometries and materials between projects; prefer `InstancedMesh` for
   repeated objects; merge static meshes. Watch `renderer.info` in the dev debug panel.
 - **Loading**: models load lazily (on focus/approach), never block the first paint. The DOM list
@@ -186,8 +193,8 @@ Check each item before adding 3D assets:
 ## 5. Validate and ship
 
 1. `pnpm validate` — schema, id/file-name match, duplicate ids, missing assets.
-2. `pnpm dev` and check: the project appears in the list and in the scene, hover/click opens
-   the panel, the links work, its slice decor appears under the card, the stats panel shows no big jump in draw calls / triangles.
+2. `pnpm dev` and check: the project appears in the list and in the scene, clicking the
+   front card opens the site, its screenshot shows on the card, its slice decor appears under the card, the stats panel shows no big jump in draw calls / triangles.
 3. `pnpm build && pnpm lint && pnpm format:check`.
 4. Branch `feat/add-<id>`, commit in English (e.g. `Add <name> to the portfolio`), push and open
    the PR right away.

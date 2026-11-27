@@ -12,7 +12,14 @@ if (import.meta.env.DEV) {
   }
 }
 
-/** All portfolio entries, featured first then most recent. */
+const isPlaceholder = (p: Project): boolean => p.tags.includes('placeholder');
+
+/** All portfolio entries: featured first, real projects before placeholders, then by name. */
 export const projects: Project[] = Object.values(files)
   .map((mod) => mod.default)
-  .sort((a, b) => Number(b.featured) - Number(a.featured) || b.year - a.year);
+  .sort(
+    (a, b) =>
+      Number(b.featured) - Number(a.featured) ||
+      Number(isPlaceholder(a)) - Number(isPlaceholder(b)) ||
+      a.name.localeCompare(b.name),
+  );

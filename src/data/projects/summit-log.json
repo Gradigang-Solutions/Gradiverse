@@ -4,7 +4,6 @@
   "tagline": "Track every peak you have climbed.",
   "description": "Placeholder tool, represented by a mountain range.",
   "url": "https://example.com/summit-log",
-  "year": 2023,
   "status": "beta",
   "kind": "tool",
   "stack": ["Svelte"],

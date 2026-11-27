@@ -4,7 +4,6 @@
   "tagline": "A tiny creature-catching adventure in the browser.",
   "description": "Placeholder for the monster-catching mini-game. Its slice will be a grassy meadow with tall grass and a small arena.",
   "url": "https://example.com/critter-quest",
-  "year": 2025,
   "status": "beta",
   "kind": "game",
   "stack": ["TypeScript"],

@@ -4,7 +4,6 @@
   "tagline": "Learn Chinese by wandering neon-lit streets.",
   "description": "Placeholder for the Chinese learning site. Its slice of the world will be a small Hong Kong-inspired city.",
   "url": "https://example.com/mandarin-streets",
-  "year": 2026,
   "status": "beta",
   "kind": "web",
   "stack": ["TypeScript"],

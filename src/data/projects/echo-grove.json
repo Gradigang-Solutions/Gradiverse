@@ -4,7 +4,6 @@
   "tagline": "Ambient soundscapes you can walk through.",
   "description": "Placeholder audio project, represented by a dense forest.",
   "url": "https://example.com/echo-grove",
-  "year": 2025,
   "status": "beta",
   "kind": "audio",
   "stack": ["Web Audio"],
