@@ -10,13 +10,12 @@ export const projectSchema = z.strictObject({
   name: z.string().min(1).max(40),
   /** One line, shown on hover / in lists. */
   tagline: z.string().min(1).max(90),
-  /** A few sentences, shown in the project panel. */
+  /** A few sentences: SEO / accessible description of the list link (not shown on the card). */
   description: z.string().min(1).max(600),
   /** Public deployment. Only deployed projects belong in the portfolio. */
   url: z.url({ protocol: /^https$/ }),
   /** Only set it when the repository is public. */
   repo: z.url({ protocol: /^https$/ }).optional(),
-  year: z.number().int().min(2015).max(2100),
   status: z.enum(['live', 'beta', 'archived']),
   kind: z.enum(['web', 'game', 'mobile', 'tool', 'bot', 'audio']),
   stack: z.array(z.string().min(1)).min(1).max(8),
@@ -26,6 +25,7 @@ export const projectSchema = z.strictObject({
   /** Paths relative to public/, e.g. "projects/<id>/cover.webp". */
   media: z
     .object({
+      /** Screenshot of the app, 16:9 (1600×900 webp), shown on the card. */
       cover: z
         .string()
         .regex(/^projects\/[a-z0-9-]+\/.+\.(webp|avif)$/)

@@ -11,8 +11,12 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
 
 ### 1. Floating project cards (foreground)
 
-- One card per project, in a streaming-platform style (Netflix-like): a large, bold **image**
-  first, very little text — **a title and a one-line tagline**, plus a small kind/year pill.
+- One card per project, in a streaming-platform style (Netflix-like): the image is a
+  **screenshot of the app** (`media.cover`), with very little text — **a title and a one-line
+  tagline**; no kind tag and no date (the tagline says what it is, every project is online). A more saturated copy of the screenshot is blended under the fade so the colours do not go dull.
+- The text sits on a **black arc**: an elliptical fade centred on the top-right corner, clear there
+  and dark towards the left and bottom edges, so the screenshot shows top-right and the text
+  reads bottom-left.
 - The cards **surround the viewer**: they sit on a cylinder centred on the camera, so the card
   in front faces us and the neighbours curve away on each side.
 - Cards are **big**: on a laptop only ~3 are on screen — the front one (about half the screen
@@ -27,8 +31,11 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   back to flat when the carousel settles.
 - Cards have **sharp corners and no border**, with a very slight resting fold (edges towards
   the viewer, `cardCurve`). The front card is highlighted (bigger, brighter); the others are dimmed.
-  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them; the hovered one turns nearly opaque. Clicking it opens the project
-  panel (DOM); clicking a side card rotates to it.
+  They look like **glass panes**: one soft, subtle diagonal reflection that slides as a card
+  turns or tilts (`uGlare`); it brightens what is under it rather than adding a white haze.
+  No edge glint.
+  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them; the hovered one eases to nearly opaque, grows a touch and turns slightly under the pointer (the side pointed at sinks away, `HOVER_TILT`; off with reduced motion). Clicking it opens the project's
+  `url` directly in a new tab (no info panel); clicking a side card rotates to it.
 
 ### 2. The world disc (background)
 
@@ -67,7 +74,7 @@ Smoothness is the priority — the rotation must never stutter.
 src/scene/
   Experience.ts   renderer, camera rig, input (drag / wheel / keys), main loop
   Carousel.ts     rotation model: target/current position, inertia, snapping, looping
-  Cards.ts        card ring (canvas-drawn textures + bend shader), parented to the camera
+  Cards.ts        card ring (canvas textures: screenshot + arc + text; bend shader), parented to the camera
   World.ts        virtual disc: slices placement, visibility culling, lazy build
   decors/         one builder per `scene.decor` value
     kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers
@@ -77,16 +84,16 @@ src/scene/
   Sky.ts          gradient sky dome + fog colours
   quality.ts      device tier detection
   debug.ts        dev-only stats + lil-gui (camera / ring tunables)
-src/ui/           DOM: accessible project list (also the no-WebGL fallback) and project panel
+src/ui/           DOM: accessible list of project links (also the no-WebGL fallback)
 src/data/         schema + one JSON per project
 ```
 
 ## Status
 
 Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour) and
-**MeloMatch** (bespoke decor `melo-city`, a neon night city). The other 7 entries are placeholders (`tags` contain `placeholder`), cards are drawn on a canvas
-from the JSON data, and placeholder decors are generic low-poly primitives. Next steps: real
-projects replacing the placeholders, cover images, tuning of the camera and ring,
+**MeloMatch** (bespoke decor `melo-city`, a neon night city). Their cards show a screenshot of the live site. The other 7 entries are placeholders (`tags` contain
+`placeholder`) whose cards fall back to a generated art, and placeholder decors are generic low-poly primitives. Next steps: real
+projects replacing the placeholders, tuning of the camera and ring,
 loading/unloading of far slices when the project count grows.
 
 ## Conventions

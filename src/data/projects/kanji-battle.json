@@ -4,13 +4,14 @@
   "tagline": "Challenge your friends on kanji, from JLPT N5 to N1.",
   "description": "漢字バトル is a multiplayer kanji game: face your friends on readings, meanings, homophones and look-alike kanji. Three modes — Karuta, a reading race and a kanji hunt — playable in friend rooms, quick matches or solo practice, and every round ends with the answer explained.",
   "url": "https://kanjibattle.snls.dev",
-  "year": 2025,
   "status": "live",
   "kind": "game",
   "stack": ["React", "TypeScript", "Socket.IO", "Express", "PostgreSQL", "Prisma"],
   "tags": ["japanese", "language", "multiplayer", "education"],
   "featured": true,
-  "media": {},
+  "media": {
+    "cover": "projects/kanji-battle/cover.webp"
+  },
   "scene": {
     "accent": "#ff6b4a",
     "decor": "kanji-harbor"

@@ -4,7 +4,6 @@
   "tagline": "Plan your coastal trips around the tides.",
   "description": "Placeholder mobile app, represented by a small fishing harbour.",
   "url": "https://example.com/tide-planner",
-  "year": 2024,
   "status": "beta",
   "kind": "mobile",
   "stack": ["React Native"],

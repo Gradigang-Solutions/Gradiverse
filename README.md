@@ -36,8 +36,8 @@ src/
     schema.ts          # Project schema (source of truth for the JSON format)
     projects/*.json    # One file per portfolio entry
   scene/               # three.js: Experience, card carousel, world disc + decors, sky, dev debug
-  ui/                  # DOM overlay: project list (also the no-WebGL fallback) and panel
-public/projects/<id>/  # Per-project assets (cover, compressed GLB)
+  ui/                  # DOM overlay: project links (also the no-WebGL fallback)
+public/projects/<id>/  # Per-project assets (cover screenshot, compressed GLB)
 scripts/               # Build-time scripts (data validation)
 ```
 
