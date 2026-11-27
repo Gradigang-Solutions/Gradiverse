@@ -88,7 +88,7 @@ src/scene/
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
     pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
-    partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles)
+    partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection

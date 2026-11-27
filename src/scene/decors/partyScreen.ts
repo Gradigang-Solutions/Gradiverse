@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   CanvasTexture,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -41,7 +42,8 @@ import {
  * a few chat bubbles pop above their heads. Under the front card, a group picnics on a
  * yellow-and-purple blanket (one of them turns to wave at us); a popcorn cart on the left and
  * the "Twitch Party" sign with its balloons on the right frame the view, and two strings of
- * guinguette lights run along the sides of the audience.
+ * guinguette lights run along the sides of the audience. Behind the screen, rolling purple hills
+ * dotted with lollipop trees close the view.
  */
 
 const C = {
@@ -49,6 +51,8 @@ const C = {
   lawn: '#c7aef3',
   wave: '#ad8bea',
   waveDeep: '#8f69d4',
+  hillFoot: '#7e57c2',
+  hillTop: '#a987ea',
   // Site palette
   purple: '#7e57c2',
   lightPurple: '#b085f5',
@@ -98,6 +102,11 @@ const SCREEN_H = (SCREEN_W * 9) / 16;
 const SCREEN_Y = 3.4;
 /** The picnic under the front card. */
 const PICNIC_R = 19.8;
+/** The hills behind the screen: their foot, the mean radius of their crest, their peak height. */
+const HILL_START = 67;
+const HILL_CREST = 82;
+const HILL_END = SLICE_OUTER - 1.5;
+const HILL_PEAK = 20;
 /** People are stylised ~1.3× life size. */
 const S = 1.3;
 
@@ -152,6 +161,8 @@ export function partyScreen(ctx: DecorContext): Group {
     waveBand(half, (a) => 50 + 2.2 * Math.sin(a * 9 + 0.6) + 1.1 * Math.sin(a * 17), C.wave, 0.04),
     waveBand(half, (a) => 70 + 3 * Math.sin(a * 7 + 2) + 1.2 * Math.sin(a * 13), C.waveDeep, 0.06),
   );
+  const hillHeight = (a: number, r: number) => hillProfile(half, a, r);
+  group.add(hills(half));
 
   // ---- Landmark: the giant screen on its stage ------------------------------------------------
 
@@ -286,14 +297,15 @@ export function partyScreen(ctx: DecorContext): Group {
     kit.part('box', 0, 0, 0, 0.32, 0.02, 0.14, CONFETTI[i % CONFETTI.length]!);
   }
 
-  // ---- Lollipop trees: far on the sides, a few bushes along the edges -----------------------
+  // ---- Lollipop trees: on the hills' front slopes, a few bushes along the edges -------------
 
-  for (let placed = 0, tries = 0, n = count(16); placed < n && tries < 200; tries++) {
-    const r = between(60, SLICE_OUTER - 4);
-    const angle = (rand() < 0.5 ? -1 : 1) * between(A(0.45), half);
+  for (let placed = 0, tries = 0, n = count(18); placed < n && tries < 200; tries++) {
+    const r = between(60, HILL_CREST - 4);
+    const angle = (rand() < 0.5 ? -1 : 1) * between(A(0.4), A(0.92));
     const [x, z] = polar(r, angle);
     if (!inSlice(x, z, 3) || !isFree(x, z, 2.6)) continue;
-    kit.at(x, 0, z, rand() * Math.PI);
+    // Sunk a little so the trunk never floats over the slope.
+    kit.at(x, Math.max(0, hillHeight(angle, r) - 0.4), z, rand() * Math.PI);
     lollipopTree(kit, between(0.85, 1.3), pick(FOLIAGE));
     take(x, z, 2.4);
     placed++;
@@ -342,6 +354,65 @@ function waveBand(half: number, inner: (a: number) => number, color: string, y: 
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
   return new Mesh(geometry, new MeshLambertMaterial({ color, side: DoubleSide }));
+}
+
+/**
+ * Height of the hills at angle `a`, radius `r`: a ridge whose crest wobbles in and out, with
+ * a few humps along it, higher on the sides (they peek out on each side of the screen) and
+ * sinking to the ground at the slice edges so they never spill into the neighbours.
+ */
+function hillProfile(half: number, a: number, r: number): number {
+  if (r <= HILL_START || r >= HILL_END) return 0;
+  const t = Math.abs(a) / half;
+  const edge = 1 - t ** 4;
+  const humps = 0.5 + 0.5 * Math.cos(a * 13 + 0.7);
+  const sides = 0.55 + 0.45 * Math.sin(Math.min(1, t / 0.7) * (Math.PI / 2));
+  const peak = (2.5 + (HILL_PEAK - 2.5) * humps * sides) * edge;
+  const crest = HILL_CREST + 3 * Math.sin(a * 6 + 1);
+  const rise =
+    r < crest
+      ? Math.sin(((r - HILL_START) / (crest - HILL_START)) * (Math.PI / 2)) ** 2
+      : Math.cos(((r - crest) / (HILL_END - crest)) * (Math.PI / 2));
+  return peak * rise;
+}
+
+/** The rolling purple hills behind the screen: one flat-shaded mesh, shaded by height. */
+function hills(half: number): Mesh {
+  const na = 44;
+  const nr = 14;
+  const gap = 0.012;
+  const low = new Color(C.hillFoot);
+  const high = new Color(C.hillTop);
+  const color = new Color();
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (let i = 0; i <= na; i++) {
+    const a = -half + gap + ((2 * (half - gap)) / na) * i;
+    for (let j = 0; j <= nr; j++) {
+      const r = HILL_START + ((HILL_END - HILL_START) / nr) * j;
+      const h = hillProfile(half, a, r);
+      positions.push(Math.sin(a) * r, 0.07 + h, -Math.cos(a) * r);
+      color.lerpColors(low, high, Math.min(1, h / HILL_PEAK));
+      colors.push(color.r, color.g, color.b);
+    }
+  }
+  const index: number[] = [];
+  for (let i = 0; i < na; i++) {
+    for (let j = 0; j < nr; j++) {
+      const p = i * (nr + 1) + j;
+      const q = p + nr + 1;
+      index.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return new Mesh(
+    geometry,
+    new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
