@@ -34,7 +34,7 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   They look like **glass panes**: one soft, subtle diagonal reflection that slides as a card
   turns or tilts (`uGlare`); it brightens what is under it rather than adding a white haze.
   No edge glint.
-  All cards are slightly see-through (`cardOpacity`), so the decor shows behind them; the hovered one eases to nearly opaque, grows a touch and turns slightly under the pointer (the side pointed at sinks away, `HOVER_TILT`; off with reduced motion). Clicking it opens the project's
+  Cards are opaque; the hovered one grows a touch and turns slightly under the pointer (the side pointed at sinks away, `HOVER_TILT`; off with reduced motion). Clicking it opens the project's
   `url` directly in a new tab (no info panel); clicking a side card rotates to it.
 
 ### 2. The world disc (background)
