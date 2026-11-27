@@ -219,7 +219,8 @@ export function kanjiHarbor(ctx: DecorContext): Group {
 
   // Two market stalls on the sides, turned towards the centre, with their customers.
   for (const side of [-1, 1] as const) {
-    const angle = A(0.5 * side);
+    // Off-centre to the left, so neither stall runs into the tanuki beside it.
+    const angle = A(side === -1 ? -0.6 : 0.3);
     const stallFrame = frame(...polar(18.5, angle), facing(angle) - 0.45 * side);
     kit.at(...stallFrame.xyz(0, 0, QUAY_Y), stallFrame.rot);
     stall(kit, side);
@@ -479,16 +480,16 @@ function stall(kit: Kit, side: -1 | 1): void {
     .part('cylinder', lx, top - 0.35, norenZ, 0.03, 0.35, 0.03, C.darkWood)
     .part('cylinder', lx, top - 0.47, norenZ, 0.36, 0.12, 0.36, C.navy)
     .part('glow', lx, top - 0.85, norenZ, 0.55, 0.75, 0.55, C.lantern);
-  // Barrels and crates, neatly stacked beside the stall.
-  const x0 = side * (w / 2 + 1.1);
-  for (const z of [-0.9, 0.2]) {
+  // Barrels and crates, neatly stacked against the stall's front outer post.
+  const x0 = side * (w / 2 + 0.55);
+  for (const z of [d / 2 + 0.15, d / 2 - 0.8]) {
     kit
       .part('cylinder', x0, 0, z, 0.9, 1.1, 0.9, C.wood)
       .part('cylinder', x0, 1.1, z, 0.92, 0.08, 0.92, C.darkWood);
   }
   kit
-    .part('box', x0 + side * 1.1, 0, -0.4, 1.1, 0.8, 1.1, C.tatami)
-    .part('box', x0 + side * 1.1, 0.8, -0.4, 0.9, 0.6, 0.9, C.wood);
+    .part('box', x0 + side * 0.95, 0, d / 2 - 0.3, 1.1, 0.8, 1.1, C.tatami)
+    .part('box', x0 + side * 0.95, 0.8, d / 2 - 0.3, 0.9, 0.6, 0.9, C.wood);
 }
 
 /** A stylised figure; `x, y, z` offset it inside the current frame (e.g. on a deck). */
