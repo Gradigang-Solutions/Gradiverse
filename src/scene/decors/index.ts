@@ -1,6 +1,7 @@
 import { kanjiHarbor } from './kanjiHarbor.ts';
 import type { DecorBuilder, DecorKind } from './kit.ts';
 import { meloCity } from './meloCity.ts';
+import { metaMap } from './metaMap.ts';
 import { placeholders } from './placeholders.ts';
 import { pokeCamp } from './pokeCamp.ts';
 
@@ -15,4 +16,5 @@ export const decorBuilders: Record<DecorKind, DecorBuilder> = {
   'kanji-harbor': kanjiHarbor,
   'melo-city': meloCity,
   'poke-camp': pokeCamp,
+  'meta-map': metaMap,
 };

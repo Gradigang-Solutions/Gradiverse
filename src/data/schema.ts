@@ -50,6 +50,7 @@ export const projectSchema = z.strictObject({
       'kanji-harbor',
       'melo-city',
       'poke-camp',
+      'meta-map',
     ]),
   }),
 });
