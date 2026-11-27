@@ -256,6 +256,7 @@ export function metaMap(ctx: DecorContext): Group {
   const half = ctx.halfAngle;
   const between = (min: number, max: number) => min + rand() * (max - min);
 
+  const lands = projectLands(half);
   const group = new Group();
   const kit = new Kit();
   const photos = new Quads(photoAtlas());
@@ -266,7 +267,7 @@ export function metaMap(ctx: DecorContext): Group {
   group.add(
     arc(SLICE_INNER, SLICE_OUTER, -half, half, C.ocean, 0.02, washiTexture()),
     graticule(half),
-    continents(half),
+    continents(lands),
   );
 
   // ---- Relief ---------------------------------------------------------------------------------
@@ -286,8 +287,15 @@ export function metaMap(ctx: DecorContext): Group {
         const x = ax + (bx - ax) * t + between(-0.15, 0.15) * step;
         const z = az + (bz - az) * t + between(-0.15, 0.15) * step;
         const s = Math.sqrt(x * x + z * z) / 30;
-        const w = width * RELIEF_WIDTH * s * between(0.85, 1.15);
-        const h = height * RELIEF_HEIGHT * s * between(0.75, 1.1);
+        let w = width * RELIEF_WIDTH * s * between(0.85, 1.15);
+        let h = height * RELIEF_HEIGHT * s * between(0.75, 1.1);
+        // Near a coast, the peak shrinks to keep its foot on the land (or is left out).
+        const fit = (coastDistance(lands, x, z) * 2 * 0.9) / w;
+        if (fit < 0.35) continue;
+        if (fit < 1) {
+          w *= fit;
+          h *= fit;
+        }
         kit.at(x, LAND_TOP - 0.03, z, rand() * Math.PI);
         if (ice) {
           // The ice cap: a low dome.
@@ -356,7 +364,8 @@ export function metaMap(ctx: DecorContext): Group {
   {
     const [x, z] = project(COMPASS, half);
     position.set(x, 0.06, z);
-    quaternion.setFromAxisAngle(UP, facing(Math.atan2(x, -z)) + 0.35);
+    // North is straight away from the viewer: meridians are the slice's radii.
+    quaternion.setFromAxisAngle(UP, facing(Math.atan2(x, -z)));
     frameMatrix.compose(position, quaternion, ONE);
     flat.add(frameMatrix, COMPASS_CELL, 0, 0, 0, 4.4, 4.4, { x: -Math.PI / 2 });
   }
@@ -408,15 +417,81 @@ function outline(points: LonLat[], half: number): Vector2[] {
   });
 }
 
+/** A land mass projected on the slice: outline and holes in shape space, plus a bounding box. */
+interface ProjectedLand {
+  outline: Vector2[];
+  holes: Vector2[][];
+  ice: boolean;
+  box: [minX: number, minY: number, maxX: number, maxY: number];
+}
+
+function projectLands(half: number): ProjectedLand[] {
+  return LANDS.map((land) => {
+    const points = outline(land.outline, half);
+    const box: ProjectedLand['box'] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { x, y } of points) {
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], y);
+    }
+    const holes = (land.holes ?? []).map((hole) => outline(hole, half));
+    return { outline: points, holes, ice: !!land.ice, box };
+  });
+}
+
+/** Distance from (x, z) to the nearest coast when it is on land, 0 at sea. */
+function coastDistance(lands: ProjectedLand[], x: number, z: number): number {
+  const y = -z;
+  for (const { outline, holes, box } of lands) {
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+    if (!inside(outline, x, y) || holes.some((hole) => inside(hole, x, y))) continue;
+    let best = edgeDistance2(outline, x, y);
+    for (const hole of holes) best = Math.min(best, edgeDistance2(hole, x, y));
+    return Math.sqrt(best);
+  }
+  return 0;
+}
+
+function inside(polygon: Vector2[], x: number, y: number): boolean {
+  let result = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i]!;
+    const b = polygon[j]!;
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) result = !result;
+  }
+  return result;
+}
+
+/** Squared distance to the polygon's edges (no sqrt in the loop). */
+function edgeDistance2(polygon: Vector2[], x: number, y: number): number {
+  let best = Infinity;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[j]!;
+    const dx = polygon[i]!.x - a.x;
+    const dy = polygon[i]!.y - a.y;
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    const ex = x - a.x - t * dx;
+    const ey = y - a.y - t * dy;
+    best = Math.min(best, ex * ex + ey * ey);
+  }
+  return best;
+}
+
 /** Every land mass in one extruded geometry: beige paper top, darker shore. */
-function continents(half: number): Group {
+function continents(lands: ProjectedLand[]): Group {
   const group = new Group();
   for (const ice of [false, true]) {
-    const shapes = LANDS.filter((land) => !!land.ice === ice).map((land) => {
-      const shape = new Shape(outline(land.outline, half));
-      for (const hole of land.holes ?? []) shape.holes.push(new Path(outline(hole, half)));
-      return shape;
-    });
+    const shapes = lands
+      .filter((land) => land.ice === ice)
+      .map((land) => {
+        const shape = new Shape(land.outline);
+        for (const hole of land.holes) shape.holes.push(new Path(hole));
+        return shape;
+      });
     const geometry = new ExtrudeGeometry(shapes, {
       depth: LAND_DEPTH,
       bevelEnabled: false,
