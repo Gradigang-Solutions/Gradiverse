@@ -1,17 +1,19 @@
 {
   "id": "geoguessr-map-helper",
-  "name": "GeoGuessr Map Helper",
-  "tagline": "Quickly visualize GeoGuessr meta on a map.",
-  "description": "A web tool to explore GeoGuessr meta clues directly on a world map.",
+  "name": "MetaMap",
+  "tagline": "Pin photos of GeoGuessr clues on your own maps and compare them side by side.",
+  "description": "MetaMap lets GeoGuessr players build their own maps and drop pins carrying a photo of a clue: a roof style, a pole, a bollard, a soil colour. Seeing every pin in its place on one map makes clues that are easy to confuse, like the architecture of different Indonesian regions, much easier to tell apart than with flashcards, where they never show up together. Maps can be kept private or shared publicly.",
   "url": "https://geoguessrmaphelper.web.app",
   "status": "live",
   "kind": "tool",
-  "stack": ["Web", "Firebase"],
-  "tags": ["geoguessr", "maps"],
+  "stack": ["React", "TypeScript", "Vite", "Leaflet", "Firebase"],
+  "tags": ["geoguessr", "maps", "learning"],
   "featured": true,
-  "media": {},
+  "media": {
+    "cover": "projects/geoguessr-map-helper/cover.webp"
+  },
   "scene": {
-    "accent": "#4fd1c5",
-    "decor": "peaks"
+    "accent": "#e8a87c",
+    "decor": "meta-map"
   }
 }

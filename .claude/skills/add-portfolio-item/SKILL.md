@@ -31,23 +31,23 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field          | Rule                                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | kebab-case, **equals the file name**                                                                                                           |
-| `name`         | ≤ 40 chars, the product's display name                                                                                                         |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                 |
-| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                 |
-| `url`          | public https deployment                                                                                                                        |
-| `repo`         | optional, public repos only                                                                                                                    |
-| `status`       | `live` · `beta` · `archived`                                                                                                                   |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                           |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                |
-| `tags`         | 0–6 lowercase topic tags                                                                                                                       |
-| `featured`     | `true` only for the few flagship projects                                                                                                      |
-| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                  |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                               |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                   |
-| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`) |
+| Field          | Rule                                                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | kebab-case, **equals the file name**                                                                                                                       |
+| `name`         | ≤ 40 chars, the product's display name                                                                                                                     |
+| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                             |
+| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                             |
+| `url`          | public https deployment                                                                                                                                    |
+| `repo`         | optional, public repos only                                                                                                                                |
+| `status`       | `live` · `beta` · `archived`                                                                                                                               |
+| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                       |
+| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                            |
+| `tags`         | 0–6 lowercase topic tags                                                                                                                                   |
+| `featured`     | `true` only for the few flagship projects                                                                                                                  |
+| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                              |
+| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                                           |
+| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                               |
+| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`) |
 
 Template:
 
@@ -89,6 +89,10 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1280,720 --force-device-scale-factor=1.5 --virtual-time-budget=8000 --screenshot=out.png <url>`
   then `magick out.png -resize 1600x900 -quality 82 public/projects/<id>/cover.webp`. Keep the
   hero of the page in the top-right half: the bottom-left gets darkened by the arc.
+  If the landing is a sign-in wall, shoot a public page instead (MetaMap: a public
+  map). When the shot needs a scroll, a pan or a click first, run Chrome with
+  `--remote-debugging-port` and drive it over the DevTools protocol (Node's global `WebSocket`:
+  `Emulation.setDeviceMetricsOverride`, `Input.dispatchMouseEvent`, `Page.captureScreenshot`).
 - **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
   seen from ~10 m high with a clear blue sky behind. The decor illustrates the project's theme
   (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
@@ -113,8 +117,9 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
 Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`, exported as a
 `DecorBuilder`, registered in `src/scene/decors/index.ts` and added to the `scene.decor` enum in
 `src/data/schema.ts`. Reference implementations: `kanjiHarbor.ts` (natural shores, a lit dusk
-scene), `meloCity.ts` (a night scene made of neon) and `pokeCamp.ts` (a daylight scene
-whose characters stand right under the front card). Tools in `decors/kit.ts`:
+scene), `meloCity.ts` (a night scene made of neon), `pokeCamp.ts` (a daylight scene
+whose characters stand right under the front card) and `metaMap.ts` (a flat world map: the
+slice itself is a map projection, see below). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
   `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
@@ -169,6 +174,10 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   look like stickers.
 - Use the slice's own `ctx.rand` and the `density` multiplier for every scattered count.
 - Target **≤ 25 draw calls** per slice.
+- **A map as the slice** (`metaMap.ts`): longitude → slice angle, latitude → distance with the
+  camera's dip angle linear in latitude (`r = EYE / tan(dip)`), so latitudes are spread evenly
+  on screen and the whole world reads as a flat rectangular map from r ≈ 16 to the rim. Author
+  coastlines as coarse lon/lat lists, smooth them in lon/lat space, then project.
 
 To review a decor: `pnpm dev`, rotate to the project (arrow keys), wait for the disc to settle (it
 trails the cards), then press `H` (dev only) to hide the cards and see the slice unobstructed.
@@ -191,7 +200,8 @@ Check each item before adding 3D assets:
   (measure: import the builder in the dev console and time ~40 builds, median). Placement
   loops dominate: sample only where things can go (not the whole slice then reject), run the
   cheap tests first, use squared distances (`Math.hypot` is slow in hot loops), and keep
-  polygons light (~50 points per shore).
+  polygons light (~50 points per shore). A bevelled `ExtrudeGeometry` costs about twice a flat
+  one: skip the bevel on big outlines.
 - **No per-frame allocations** in `update()` (reuse vectors/colors); no raycast per pointer event.
 - **Dispose** geometries, materials and textures when removing an object.
 - **Pixel ratio** stays capped at 2; no post-processing pass without measuring its cost on mobile.
