@@ -52,6 +52,7 @@ export const projectSchema = z.strictObject({
       'poke-camp',
       'meta-map',
       'party-screen',
+      'kringel-shop',
     ]),
   }),
 });
