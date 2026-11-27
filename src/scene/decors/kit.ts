@@ -63,9 +63,13 @@ export const unitGable = gableGeometry();
 export const unitCylinder = new CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0);
 export const unitBall = new IcosahedronGeometry(0.5, 1);
 export const unitRock = new DodecahedronGeometry(0.5, 0);
+/** Finer ball, smooth-shaded: round creatures and characters. */
+export const unitOrb = new IcosahedronGeometry(0.5, 2);
 
 /** Lit, flat-shaded, coloured per instance. */
 const propMaterial = new MeshLambertMaterial({ flatShading: true });
+/** Lit, smooth-shaded, coloured per instance: the `orb`. */
+const smoothMaterial = new MeshLambertMaterial();
 /** Unlit, coloured per instance: lanterns, windows, anything that should glow at dusk. */
 const glowMaterial = new MeshBasicMaterial();
 
@@ -358,6 +362,8 @@ const primitives = {
   cylinder: unitCylinder,
   ball: unitBall,
   rock: unitRock,
+  /** Smooth ball, centred on the origin: creatures. */
+  orb: unitOrb,
   /** Unlit ball: lanterns. */
   glow: unitBall,
   /** Unlit box: neon strips, lit windows, screens. */
@@ -437,7 +443,7 @@ export class Kit {
     return [...this.buckets].map(([primitive, { matrices, colors }]) =>
       bake(
         primitives[primitive],
-        isGlow(primitive) ? glowMaterial : propMaterial,
+        isGlow(primitive) ? glowMaterial : primitive === 'orb' ? smoothMaterial : propMaterial,
         matrices,
         colors,
       ),
