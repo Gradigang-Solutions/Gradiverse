@@ -1,8 +1,9 @@
-import { CircleGeometry, Color, Group, Mesh, MeshLambertMaterial } from 'three';
+import { Color, Group } from 'three';
 import type { Project } from '../data/schema.ts';
 import { wrap, type Carousel } from './Carousel.ts';
-import { decorBuilders, disposeDecor, SLICE_OUTER } from './decors/index.ts';
+import { decorBuilders, disposeDecor } from './decors/index.ts';
 import { seededRandom } from './random.ts';
+import { createStoneDisc } from './Stone.ts';
 
 /**
  * Fixed angular size of a slice. Adding projects never shrinks the others: slices are placed
@@ -21,7 +22,7 @@ interface Zone {
 export class World {
   readonly group = new Group();
   private readonly zones: Zone[];
-  private readonly base: Mesh<CircleGeometry, MeshLambertMaterial>;
+  private readonly stone = createStoneDisc();
   /**
    * The disc's own position, trailing the carousel's. The lag between the cards and the ground
    * is what makes the scene feel like it turns around a still viewer.
@@ -33,12 +34,8 @@ export class World {
     private readonly density: number,
   ) {
     this.zones = projects.map((project) => ({ project, group: null, age: 0 }));
-    // Neutral ground under the slices, so the seams and the far distance stay calm.
-    this.base = new Mesh(
-      new CircleGeometry(SLICE_OUTER * 2.5, 48).rotateX(-Math.PI / 2),
-      new MeshLambertMaterial({ color: '#2a2530' }),
-    );
-    this.group.add(this.base);
+    // Stone disc under the slices: fills the seams between them and closes the world with a rim.
+    this.group.add(this.stone.group);
   }
 
   /**
@@ -56,6 +53,7 @@ export class World {
       ? this.position + (carousel.current - this.position) * (1 - Math.exp(-dt * follow))
       : carousel.current;
     const count = this.zones.length;
+    this.stone.group.rotation.y = this.position * ZONE_ANGLE;
     const limit = visibleAngle + ZONE_ANGLE / 2;
     let built = false;
 
@@ -98,7 +96,6 @@ export class World {
 
   dispose(): void {
     for (const zone of this.zones) if (zone.group) disposeDecor(zone.group);
-    this.base.geometry.dispose();
-    this.base.material.dispose();
+    this.stone.dispose();
   }
 }

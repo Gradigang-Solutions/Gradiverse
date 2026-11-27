@@ -16,8 +16,8 @@ import type { Project } from '../data/schema.ts';
 import { Carousel } from './Carousel.ts';
 import { CARD_WIDTH, Cards } from './Cards.ts';
 import { detectQuality } from './quality.ts';
-import { createSky, SKY } from './Sky.ts';
-import { World } from './World.ts';
+import { createClouds, createSky, SKY } from './Sky.ts';
+import { World, ZONE_ANGLE } from './World.ts';
 
 export interface ExperienceEvents {
   /** The front card was clicked: open the project. */
@@ -63,6 +63,9 @@ export class Experience {
   private readonly world: World;
   /** Follows the camera position (not its rotation), synced in tick. */
   private readonly sky = createSky();
+  private readonly clouds = createClouds();
+  /** Slow drift of the clouds (radians), on top of their parallax with the disc. */
+  private cloudDrift = 0;
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly quality = detectQuality();
@@ -90,8 +93,8 @@ export class Experience {
     this.pixelRatio = Math.min(window.devicePixelRatio, this.quality.maxPixelRatio);
 
     this.scene.fog = new Fog(SKY.fog, 45, 170);
-    this.scene.add(new HemisphereLight('#b9c6ff', '#5a3d3d', 1.6));
-    const sun = new DirectionalLight('#ffd2b0', 2.2);
+    this.scene.add(new HemisphereLight('#d4e8ff', '#6e5d4a', 1.7));
+    const sun = new DirectionalLight('#fff3e0', 2.3);
     sun.position.set(-40, 60, 30);
     this.scene.add(sun);
 
@@ -103,7 +106,7 @@ export class Experience {
       cardTextureWidth(this.pixelRatio),
     );
     this.camera.add(this.cards.group);
-    this.scene.add(this.world.group, this.camera, this.sky);
+    this.scene.add(this.world.group, this.camera, this.sky, this.clouds);
 
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     canvas.addEventListener('pointermove', this.handlePointerMove);
@@ -167,6 +170,8 @@ export class Experience {
     window.removeEventListener('keydown', this.handleKey);
     this.cards.dispose();
     this.world.dispose();
+    this.clouds.geometry.dispose();
+    this.clouds.material.dispose();
     this.renderer.dispose();
   }
 
@@ -320,6 +325,10 @@ export class Experience {
     // The pitched camera sees a wider ground angle near the bottom corners: add a margin.
     this.world.update(this.carousel, delta, animate, halfFov + 0.35, tunables.discFollow);
     this.sky.position.copy(this.camera.position);
+    // Far clouds turn a little with the disc (parallax) and drift on their own.
+    if (animate) this.cloudDrift += delta * 0.004;
+    this.clouds.position.copy(this.camera.position);
+    this.clouds.rotation.y = this.carousel.current * ZONE_ANGLE * 0.2 + this.cloudDrift;
 
     const focused = this.carousel.index;
     if (focused !== this.focusedIndex) {
