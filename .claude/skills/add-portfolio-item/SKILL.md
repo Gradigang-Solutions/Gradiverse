@@ -90,7 +90,7 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   then `magick out.png -resize 1600x900 -quality 82 public/projects/<id>/cover.webp`. Keep the
   hero of the page in the top-right half: the bottom-left gets darkened by the arc.
 - **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
-  seen from ~10 m high with a dusk sky behind. The decor illustrates the project's theme
+  seen from ~10 m high with a clear blue sky behind. The decor illustrates the project's theme
   (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
   `scene.decor` picks a builder in `src/scene/decors/` (see "Bespoke decor" below).
 - **Accent color**: one saturated color per project (lightness ~60–75 %). Avoid reusing an
@@ -143,7 +143,8 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   detail there), a middle ground with the landmark (r 35–60), then let the view breathe. An
   open view (sea, plain) to the slice's edge beats a cluttered far shore, and costs less.
 - Every slice ends with a **clean cut at `SLICE_OUTER`**: the disc's edge is part of the look,
-  never extend a ground past it.
+  never extend a ground past it. Beyond it stands the shared beige stone rim (`Stone.ts`, 1.6 m
+  high), which also shows in the seams between slices; keep tall props off the very edge.
 - **Restraint**: one or two of each accent prop (lanterns, banners, signs) placed where they
   mean something, not a row of them. No props hiding behind the landmark or big objects.
 - **Physical coherence pass** before shipping: nothing floats (hanging things need a rope or

@@ -51,6 +51,11 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   that the camera turns. Once settled, the slice in front belongs to the card in front.
 - Slices are **wide** (60°): the front slice fills most of the view, with only part of the two
   neighbouring slices visible on each side.
+- The slices sit on an **ancient beige stone disc** (`Stone.ts`): it shows through the thin
+  seams between slices and closes the world with a raised, bevelled rim just past
+  `SLICE_OUTER` (the rim ignores the fog so the outline stays readable on the horizon).
+- Behind it, a **clear blue sky** with a few white low-poly clouds; they turn slowly with
+  the disc (parallax) and drift on their own (no drift with reduced motion).
 - It does not have to be a true disc. **A slice has a fixed angular size** (`ZONE_ANGLE`);
   adding projects never shrinks the existing slices. Slices are placed relative to the current
   position (a "virtual" disc), so any number of projects works.
@@ -81,7 +86,8 @@ src/scene/
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
-  Sky.ts          gradient sky dome + fog colours
+  Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
+  Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
   debug.ts        dev-only stats + lil-gui (camera / ring tunables)
 src/ui/           DOM: accessible list of project links (also the no-WebGL fallback)
