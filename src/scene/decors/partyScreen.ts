@@ -178,12 +178,9 @@ export function partyScreen(ctx: DecorContext): Group {
     [1.35, -0.55, 'wave', Math.PI + 0.35],
   ] as const) {
     kit.at(...picnic.xyz(x, z, 0.05), picnic.rot + rot);
-    person(kit, look(), pose);
-  }
-  {
+    const top = person(kit, look(), pose);
     // The waver says hi in the chat.
-    const [x, z] = picnic.local(1.35, -0.55);
-    bubble(x, z, 2.75 * S, BUBBLES[0]!);
+    if (pose === 'wave') bubble(...picnic.local(x, z), top, BUBBLES[0]!);
   }
   take(picnicX, picnicZ, 3.2);
 
@@ -204,19 +201,27 @@ export function partyScreen(ctx: DecorContext): Group {
         const standing = row >= 3 ? rand() < 0.75 : rand() < 0.12;
         const pose: Pose = standing ? (rand() < 0.4 ? 'cheer' : 'stand') : 'pouf';
         kit.at(px, 0, pz, Math.atan2(screenX - px, screenZ - pz));
-        person(kit, look(), pose);
+        const top = person(kit, look(), pose);
         take(px, pz, 0.8);
-        if (bubbles < BUBBLES.length && rand() < 0.16) {
-          const top = pose === 'pouf' ? 2.05 : pose === 'cheer' ? 2.7 : 2.3;
-          bubble(px, pz, top * S, BUBBLES[bubbles++]!);
-        }
+        // Not on cheerers: their raised arms would poke through the bubble.
+        if (pose !== 'cheer' && bubbles < BUBBLES.length && rand() < 0.2)
+          bubble(px, pz, top, BUBBLES[bubbles++]!);
       }
     }
   });
 
+  /** A chat bubble facing the viewer, its tail tip just above the speaker's head. */
   function bubble(x: number, z: number, top: number, cell: AtlasCell): void {
+    const tilt = -0.06;
+    // Tail tip relative to the quad's centre, then turned by the tilt.
+    const dx = (BUBBLE_TIP_U - 0.5) * BUBBLE_W;
+    const dy = (0.5 - BUBBLE_TIP_V) * BUBBLE_H;
+    const cos = Math.cos(tilt);
+    const sin = Math.sin(tilt);
+    const cx = -(dx * cos - dy * sin);
+    const cy = top + 0.2 - (dx * sin + dy * cos);
     kit.at(x, 0, z, facing(Math.atan2(x, -z)));
-    quads.add(kit.matrix, cell, 0.6, top + 0.95, 0, 2.2, 1.375, { z: -0.06 });
+    quads.add(kit.matrix, cell, cx, cy, 0, BUBBLE_W, BUBBLE_H, { z: tilt });
   }
 
   // ---- Popcorn cart on the left -------------------------------------------------------------
@@ -407,8 +412,8 @@ function stage(kit: Kit): void {
 // ---------------------------------------------------------------------------------------------
 // People
 
-/** A chunky character facing +Z, ~1.3× life size. */
-function person(kit: Kit, look: Look, pose: Pose): void {
+/** A chunky character facing +Z, ~1.3× life size. Returns the height of the top of its head. */
+function person(kit: Kit, look: Look, pose: Pose): number {
   const P = (
     primitive: Primitive,
     x: number,
@@ -450,7 +455,8 @@ function person(kit: Kit, look: Look, pose: Pose): void {
     P('ball', 0, 1.62, -0.22, 0.38, 0.3, 0.26, look.hoodie);
     head = 1.95;
     for (const side of [-1, 1]) {
-      const up = pose === 'cheer' || (pose === 'wave' && side === 1);
+      // The waver raises the arm away from its chat bubble (which opens to our right).
+      const up = pose === 'cheer' || (pose === 'wave' && side === -1);
       const hand: V3 = up ? [0.55 * side, 2.45, 0.08] : [0.36 * side, 1.0, 0.06];
       L([0.31 * side, 1.6, 0], hand, 0.17, look.hoodie);
       P('ball', hand[0], hand[1], hand[2], 0.15, 0.15, 0.15, look.skin);
@@ -483,6 +489,8 @@ function person(kit: Kit, look: Look, pose: Pose): void {
       P('box', 0.26 * side, head - 0.06, 0, 0.08, 0.2, 0.18, look.hatColor);
     }
   }
+  const hat = { none: 0.3, cap: 0.2, beanie: 0.44, ears: 0.37 }[look.hat];
+  return (head + hat) * S;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -600,6 +608,11 @@ const BUBBLE_TEXT = ['GG', 'B !', 'Canberra', '!b', '<3', 'Pog', 'ez', 'A ?'] as
 const BUBBLES = BUBBLE_TEXT.map((_, i) =>
   cell((i % 4) * 256, 592 + Math.floor(i / 4) * 160, 240, 150),
 );
+/** Bubble quad size (m), and its tail tip in the cell (0..1 from the left / from the top). */
+const BUBBLE_W = 2.2;
+const BUBBLE_H = (BUBBLE_W * 150) / 240;
+const BUBBLE_TIP_U = 36 / 240;
+const BUBBLE_TIP_V = 144 / 150;
 const SIGN = cell(0, 912, 512, 112);
 const POPCORN = cell(512, 912, 512, 112);
 
@@ -728,24 +741,29 @@ function partyAtlas(): CanvasTexture {
     g.fillText(`: ${text}`, 720 + width, y);
   });
 
-  // ---- Chat bubbles: white, a purple outline and a tail pointing down-left.
+  // ---- Chat bubbles: white, a purple outline and a tail pointing down at the speaker (its tip
+  // is BUBBLE_TIP_U / BUBBLE_TIP_V).
   BUBBLE_TEXT.forEach((text, i) => {
     const x = (i % 4) * 256;
     const y = 592 + Math.floor(i / 4) * 160;
+    // One outline: the rounded box with the tail cut into its bottom edge.
+    const [l, t, r, b, k] = [x + 6, y + 6, x + 234, y + 110, 26];
     g.beginPath();
-    g.roundRect(x + 6, y + 6, 228, 104, 26);
-    g.moveTo(x + 44, y + 108);
-    g.lineTo(x + 28, y + 144);
-    g.lineTo(x + 80, y + 108);
+    g.moveTo(l + k, t);
+    g.arcTo(r, t, r, b, k);
+    g.arcTo(r, b, l, b, k);
+    g.lineTo(x + 84, b);
+    g.lineTo(x + 36, y + 144);
+    g.lineTo(x + 44, b);
+    g.arcTo(l, b, l, t, k);
+    g.arcTo(l, t, r, t, k);
+    g.closePath();
     g.fillStyle = C.white;
     g.fill();
     g.lineWidth = 7;
+    g.lineJoin = 'round';
     g.strokeStyle = C.purple;
-    g.beginPath();
-    g.roundRect(x + 6, y + 6, 228, 104, 26);
     g.stroke();
-    g.fillStyle = C.white;
-    g.fillRect(x + 46, y + 104, 32, 9);
     g.textAlign = 'center';
     g.fillStyle = '#6238b4';
     g.font = bold(text.length > 4 ? 38 : 54);
