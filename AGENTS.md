@@ -42,7 +42,8 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
 - Below the cards, the viewer stands above a ground split into **slices, one per project**.
   Each slice holds a small **3D decor tied to the project** (e.g. a Hong-Kong-like mini city
   for the Chinese-learning site, an Edo-era Japanese harbour for the Japanese one, a
-  Pokémon meadow with a campfire for the Pokémon quiz, an open-air cinema for the Twitch chat party game…).
+  Pokémon meadow with a campfire for the Pokémon quiz, an open-air cinema for the Twitch chat
+  party game, an analog lo-fi music shop for the Strudel clip launcher…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -89,6 +90,7 @@ src/scene/
     pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
+    kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -102,8 +104,9 @@ src/data/         schema + one JSON per project
 Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 **MeloMatch** (bespoke decor `melo-city`, a neon night city), **Pokésino** (bespoke decor
 `poke-camp`, a sunny meadow with a campfire) and **MetaMap** (bespoke decor
-`meta-map`, a pastel world map with photo pins) and **Twitch Party** (bespoke decor
-`party-screen`, an open-air cinema where the audience plays the quiz on the big screen). Their cards show a screenshot of the live site. The other 5 entries are placeholders (`tags` contain
+`meta-map`, a pastel world map with photo pins), **Twitch Party** (bespoke decor
+`party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
+`kringel-shop`, an analog lo-fi music shop on a parquet floor). Their cards show a screenshot of the live site. The other 5 entries are placeholders (`tags` contain
 `placeholder`) whose cards fall back to a generated art, and placeholder decors are generic low-poly primitives. Next steps: real
 projects replacing the placeholders, tuning of the camera and ring,
 loading/unloading of far slices when the project count grows.

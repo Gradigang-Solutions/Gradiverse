@@ -1,0 +1,20 @@
+{
+  "id": "kringel",
+  "name": "Kringel",
+  "tagline": "Make loops with clicks in a DAW-style grid, and read the code they write.",
+  "description": "Kringel is a clip launcher for the browser built on Strudel, the live-coding music language. Program beats in a step sequencer, sketch melodies in a piano roll, launch clips and scenes and mix your tracks like in a DAW, while a code panel shows the Strudel code your clicks write, live. A gentle way into writing music with code, with demo songs to take apart.",
+  "url": "https://kringel.turbosoupe.dev",
+  "repo": "https://github.com/Gradigang-Solutions/kringel",
+  "status": "live",
+  "kind": "audio",
+  "stack": ["Strudel", "React", "TypeScript", "Vite", "Zustand", "Tailwind CSS", "CodeMirror"],
+  "tags": ["music", "live-coding", "daw", "learning"],
+  "featured": true,
+  "media": {
+    "cover": "projects/kringel/cover.webp"
+  },
+  "scene": {
+    "accent": "#f7a440",
+    "decor": "kringel-shop"
+  }
+}
