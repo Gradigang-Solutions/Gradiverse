@@ -89,7 +89,7 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1280,720 --force-device-scale-factor=1.5 --virtual-time-budget=8000 --screenshot=out.png <url>`
   then `magick out.png -resize 1600x900 -quality 82 public/projects/<id>/cover.webp`. Keep the
   hero of the page in the top-right half: the bottom-left gets darkened by the arc.
-  If the landing is a sign-in wall, shoot a public page instead (GeoGuessr Map Helper: a public
+  If the landing is a sign-in wall, shoot a public page instead (MetaMap: a public
   map). When the shot needs a scroll, a pan or a click first, run Chrome with
   `--remote-debugging-port` and drive it over the DevTools protocol (Node's global `WebSocket`:
   `Emulation.setDeviceMetricsOverride`, `Input.dispatchMouseEvent`, `Page.captureScreenshot`).

@@ -32,7 +32,7 @@ import {
 } from './kit.ts';
 
 /**
- * GeoGuessr Map Helper (MetaMap) — a pastel world map laid flat on the slice, with photo pins.
+ * MetaMap (GeoGuessr Map Helper) — a pastel world map laid flat on the slice, with photo pins.
  *
  * The slice is the whole world: longitude runs across it, latitude away from the viewer (the
  * south at our feet, the Arctic on the horizon). The continents are soft beige slabs on a
