@@ -106,7 +106,7 @@ const PICNIC_R = 19.8;
 const HILL_START = 67;
 const HILL_CREST = 82;
 const HILL_END = SLICE_OUTER - 1.5;
-const HILL_PEAK = 20;
+const HILL_PEAK = 11;
 /** People are stylised ~1.3× life size. */
 const S = 1.3;
 
