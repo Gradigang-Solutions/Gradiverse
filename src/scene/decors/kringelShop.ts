@@ -40,7 +40,10 @@ import {
  * and a hi-fi rack with a tube amp. A carpet runner leads to the landmark: a giant upright
  * reel-to-reel tape recorder in the accent colour (tape loops, Kringel's loops), flanked by
  * speaker stacks, with an upright piano and a modular synth wall on the sides.
- */
+ *
+ * Two side walls close the shop instead of a scatter of props on the far floor: records on
+ * display on the left (sleeves with their disc peeking out, more leaning on a ledge), gig
+ * posters of made-up artists and album ads on the right. */
 
 const C = {
   floor: '#b98a5e',
@@ -48,6 +51,9 @@ const C = {
   walnutDark: '#4a2f1c',
   walnutLight: '#8a5d38',
   cream: '#efe3c8',
+  plaster: '#e8d9b8',
+  sage: '#8fa894',
+  vinyl: '#171515',
   oat: '#d9c9a6',
   tolex: '#2b2624',
   panel: '#1f1c1b',
@@ -110,25 +116,15 @@ type Part = (
 ) => void;
 
 export function kringelShop(ctx: DecorContext): Group {
-  const { rand, density } = ctx;
+  const { rand } = ctx;
   const half = ctx.halfAngle;
   const A = (t: number) => t * half;
-  const between = (min: number, max: number) => min + rand() * (max - min);
-  const count = (n: number) => Math.max(1, Math.round(n * density));
   const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)]!;
 
   const group = new Group();
   const kit = new Kit();
   const quads = new Quads(shopAtlas());
 
-  const taken: { x: number; z: number; r: number }[] = [];
-  const isFree = (x: number, z: number, r: number) =>
-    taken.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + r) ** 2);
-  const take = (x: number, z: number, r: number) => taken.push({ x, z, r });
-  const inSlice = (x: number, z: number, margin: number) => {
-    const r = Math.sqrt(x * x + z * z);
-    return Math.abs(Math.atan2(x, -z)) < half - margin / r && r < SLICE_OUTER - margin;
-  };
   /** `part()` in the current frame with every size and offset multiplied by `s`. */
   const scaled =
     (s: number): Part =>
@@ -145,7 +141,6 @@ export function kringelShop(ctx: DecorContext): Group {
   group.add(tapeBody(ctx, deck.xyz(0, 0, 0), deck.rot));
   kit.at(...deck.xyz(0, 0, 0), deck.rot);
   tapeDetails(kit, quads);
-  take(...deck.local(0, 0), 9.5);
 
   // Speaker stacks on either side of it.
   for (const side of [-1, 1]) {
@@ -153,7 +148,6 @@ export function kringelShop(ctx: DecorContext): Group {
     const [x, z] = polar(LANDMARK_R - 4, angle);
     kit.at(x, 0, z, facing(angle) - 0.2 * side);
     speakerStack(kit);
-    take(x, z, 2.4);
   }
 
   // A carpet runner from the listening corner to the recorder.
@@ -162,17 +156,13 @@ export function kringelShop(ctx: DecorContext): Group {
     const to = LANDMARK_R - 4;
     kit.at(0, 0.035, -(from + to) / 2, 0);
     quads.add(kit.matrix, RUNNER, 0, 0, 0, 2.4, to - from, { x: -Math.PI / 2 });
-    take(0, -(from + to) / 2, 0);
   }
-  const onRunner = (x: number, z: number, r: number) =>
-    Math.abs(x) < 1.6 + r && -z > CORNER_R - r && -z < LANDMARK_R + r;
 
   // ---- The listening corner ----------------------------------------------------------------
 
   const corner = frame(...polar(CORNER_R, 0), facing(0));
   kit.at(...corner.xyz(0, 0, 0.04), corner.rot);
   quads.add(kit.matrix, RUG, 0, 0, 0, 7.6, 5, { x: -Math.PI / 2 });
-  take(...corner.local(0, 0), 4.6);
 
   const placeCorner = (x: number, z: number, rotY: number) =>
     kit.at(...corner.xyz(x, z, 0.04), corner.rot + rotY);
@@ -202,7 +192,6 @@ export function kringelShop(ctx: DecorContext): Group {
     const [x, z] = polar(25.5, angle);
     kit.at(x, 0.02, z, facing(angle) - 0.4);
     chalkboard(kit, quads);
-    take(x, z, 1.4);
   }
 
   // ---- Record bins on the left, with a customer digging ------------------------------------
@@ -214,7 +203,6 @@ export function kringelShop(ctx: DecorContext): Group {
     recordBins(scaled(1.3), rand, pick);
     kit.at(...bins.xyz(0.3, -1.75, 0.02), bins.rot);
     customer(scaled(1.3));
-    take(...bins.local(0, -0.4), 3.2);
   }
 
   // ---- Jukebox and hi-fi rack on the right ---------------------------------------------------
@@ -226,7 +214,6 @@ export function kringelShop(ctx: DecorContext): Group {
     jukebox(scaled(1.35));
     kit.at(...nook.xyz(1.4, -0.2, 0.02), nook.rot - 0.15);
     hifiRack(scaled(1.35));
-    take(...nook.local(0, 0), 3.2);
   }
 
   // ---- Middle ground: an upright piano and a modular synth wall -----------------------------
@@ -237,7 +224,6 @@ export function kringelShop(ctx: DecorContext): Group {
     kit.at(x, 0.02, z, facing(angle) + 0.35);
     uprightPiano(scaled(1.4));
     quads.add(kit.matrix, RUG, 0, 0.02, 0.6, 3.6, 2.4, { x: -Math.PI / 2 });
-    take(x, z, 3.6);
   }
   {
     const angle = A(0.52);
@@ -245,7 +231,6 @@ export function kringelShop(ctx: DecorContext): Group {
     kit.at(x, 0.02, z, facing(angle) - 0.35);
     modularWall(scaled(1.4), pick);
     quads.add(kit.matrix, RUG, 0, 0.02, 0.8, 4, 2.6, { x: -Math.PI / 2 });
-    take(x, z, 4.2);
   }
 
   // Record shelves further out on both sides.
@@ -254,28 +239,19 @@ export function kringelShop(ctx: DecorContext): Group {
     const [x, z] = polar(33, angle);
     kit.at(x, 0.02, z, facing(angle) - 0.45 * side);
     recordShelf(scaled(1.35), pick);
-    take(x, z, 2.4);
   }
 
-  // ---- Far floor: crates, amps, plants and lamps, sparse ------------------------------------
+  // ---- Side walls closing the shop: vinyls on display on the left, posters on the right ---
 
-  const fillers = [
-    (s: number) => crateStack(scaled(s), rand, pick),
-    (s: number) => comboAmp(scaled(s)),
-    (s: number) => pottedPlant(scaled(s * 1.3)),
-    (s: number) => floorLamp(scaled(s * 1.2)),
-  ];
-  for (let placed = 0, tries = 0, n = count(16); placed < n && tries < 200; tries++) {
-    const r = between(30, SLICE_OUTER - 4);
-    const angle = between(-half, half);
-    // Keep the view to the landmark clear, and nothing hiding behind it.
-    if (Math.abs(angle) < A(0.3) && r > 26) continue;
-    const [x, z] = polar(r, angle);
-    if (!inSlice(x, z, 3) || !isFree(x, z, 2) || onRunner(x, z, 1)) continue;
-    kit.at(x, 0.02, z, facing(angle) + between(-0.6, 0.6));
-    fillers[placed % fillers.length]!(between(1.2, 1.6));
-    take(x, z, 1.8);
-    placed++;
+  for (const side of [-1, 1] as const) {
+    kit.at(0, 0, 0);
+    sideWall(kit, side);
+    for (let i = 0; i < WALL_BAYS; i++) {
+      const along = WALL_FROM + (i + 0.5) * BAY;
+      kit.at(side * (WALL_X - WALL_T / 2), 0, -along, (-side * Math.PI) / 2);
+      if (side < 0) vinylBay(kit, quads, rand);
+      else posterBay(kit, quads, i, rand);
+    }
   }
 
   group.add(...kit.build());
@@ -696,25 +672,78 @@ function recordShelf(part: Part, pick: <T>(l: readonly T[]) => T): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Far fillers
+// Side walls
 
-function crateStack(part: Part, rand: () => number, pick: <T>(l: readonly T[]) => T) {
-  const levels = 1 + Math.floor(rand() * 2);
-  for (let i = 0; i < levels; i++) {
-    const y = i * 0.5;
-    part('box', 0, y, 0, 0.7, 0.48, 0.7, C.walnutLight, { y: (rand() - 0.5) * 0.3 });
-    part('box', 0, y + 0.04, 0.36, 0.6, 0.4, 0.01, pick(SLEEVES));
+/** The walls run parallel to the view axis, from just inside the slice edge to the far floor. */
+const WALL_X = 16;
+const WALL_T = 0.4;
+const WALL_H = 5.2;
+const WALL_FROM = 31;
+const WALL_TO = 86;
+const WALL_BAYS = 8;
+const BAY = (WALL_TO - WALL_FROM) / WALL_BAYS;
+
+/** Plaster wall, walnut wainscot, cornice and pilasters, and a few lit sconces. */
+function sideWall(kit: Kit, side: -1 | 1): void {
+  const x = side * WALL_X;
+  const inner = side * (WALL_X - WALL_T / 2);
+  const zMid = -(WALL_FROM + WALL_TO) / 2;
+  const length = WALL_TO - WALL_FROM;
+  kit
+    .part('box', x, 0, zMid, WALL_T, WALL_H, length, side < 0 ? C.sage : C.plaster)
+    .part('box', inner - side * 0.05, 0, zMid, 0.12, 1.1, length, C.walnut)
+    .part('box', x, WALL_H - 0.25, zMid, WALL_T + 0.3, 0.3, length + 0.3, C.walnut);
+  for (let k = 0; k <= WALL_BAYS; k++) {
+    const z = -(WALL_FROM + k * BAY);
+    kit.part('box', inner - side * 0.1, 0, z, 0.24, WALL_H - 0.2, 0.5, C.walnutDark);
+    if (k % 2 === 1) {
+      kit
+        .part('box', inner - side * 0.35, 3.9, z, 0.5, 0.08, 0.08, C.walnutDark)
+        .part('glow', inner - side * 0.6, 3.78, z, 0.3, 0.3, 0.3, C.bulb)
+        .part('cone', inner - side * 0.6, 3.84, z, 0.5, 0.36, 0.5, C.cream);
+    }
   }
 }
 
-function comboAmp(part: Part): void {
-  part('box', 0, 0, 0, 0.9, 0.75, 0.4, C.tolex);
-  part('box', 0, 0.06, 0.2, 0.8, 0.5, 0.01, C.oat);
-  part('box', 0, 0.6, 0.2, 0.8, 0.1, 0.01, C.silver);
-  for (let i = 0; i < 5; i++) {
-    part('cylinder', -0.3 + i * 0.15, 0.65, 0.2, 0.05, 0.03, 0.05, C.panel, { x: Math.PI / 2 });
+/** One bay of the record wall: two rows of sleeves with their disc peeking out, a ledge. */
+function vinylBay(kit: Kit, quads: Quads, rand: () => number): void {
+  const axis = { x: Math.PI / 2 };
+  for (const y of [2.15, 3.55]) {
+    for (const x of [-2.2, 0, 2.2]) {
+      const cover = COVERS[Math.floor(rand() * COVERS.length)]!;
+      const peek = rand() < 0.7;
+      if (peek) kit.part('cylinder', x + 0.3, y + 0.28, 0.01, 0.94, 0.02, 0.94, C.vinyl, axis);
+      quads.add(kit.matrix, cover, x, y, 0.05, 1.0, 1.0);
+    }
   }
-  part('box', 0, 0.75, 0, 0.3, 0.04, 0.05, C.panel);
+  // A ledge on the wainscot with records leaning against the wall.
+  kit.part('box', 0, 1.1, 0.16, BAY - 0.9, 0.06, 0.34, C.walnutLight);
+  const lean = 0.2;
+  for (let i = 0, n = 2 + Math.floor(rand() * 3); i < n; i++) {
+    const x = -2.6 + i * 1.4 + rand() * 0.4;
+    const size = 0.72;
+    quads.add(
+      kit.matrix,
+      COVERS[Math.floor(rand() * COVERS.length)]!,
+      x,
+      1.16 + (size / 2) * Math.cos(lean),
+      0.27 - (size / 2) * Math.sin(lean),
+      size,
+      size,
+      { x: -lean },
+    );
+  }
+}
+
+/** One bay of the poster wall: a gig poster and two album ads, slightly askew. */
+function posterBay(kit: Kit, quads: Quads, i: number, rand: () => number): void {
+  const flip = i % 2 ? -1 : 1;
+  const askew = () => ({ z: (rand() - 0.5) * 0.06 });
+  quads.add(kit.matrix, POSTERS[i % POSTERS.length]!, 1.1 * flip, 2.75, 0.03, 1.9, 2.85, askew());
+  for (const y of [1.95, 3.45]) {
+    const cover = COVERS[Math.floor(rand() * COVERS.length)]!;
+    quads.add(kit.matrix, cover, -1.55 * flip, y, 0.03, 1.15, 1.15, askew());
+  }
 }
 
 /** A box stretched from `a` to `b`, through a (scaled) `part`. */
@@ -788,7 +817,7 @@ function parquetTexture(): CanvasTexture {
 }
 
 const ATLAS_W = 512;
-const ATLAS_H = 512;
+const ATLAS_H = 1024;
 const cell = (x: number, y: number, w: number, h: number): AtlasCell => ({
   u0: x / ATLAS_W,
   u1: (x + w) / ATLAS_W,
@@ -799,6 +828,14 @@ const RUG = cell(0, 0, 320, 210);
 const CHALK = cell(320, 0, 192, 256);
 const NAME = cell(0, 256, 384, 96);
 const RUNNER = cell(448, 256, 64, 256);
+/** Album covers: two rows of 64 px squares. */
+const COVERS = Array.from({ length: 14 }, (_, i) =>
+  cell((i % 7) * 64, 352 + Math.floor(i / 7) * 64, 64, 64),
+);
+/** Gig posters: two rows of 128 × 256. */
+const POSTERS = Array.from({ length: 8 }, (_, i) =>
+  cell((i % 4) * 128, 512 + Math.floor(i / 4) * 256, 128, 256),
+);
 
 let atlas: CanvasTexture | null = null;
 
@@ -895,8 +932,189 @@ function shopAtlas(): CanvasTexture {
     x += widths[i]!;
   });
 
+  COVERS.forEach((_, i) => drawCover(g, (i % 7) * 64, 352 + Math.floor(i / 7) * 64, i));
+  POSTERS.forEach((_, i) => drawPoster(g, (i % 4) * 128, 512 + Math.floor(i / 4) * 256, i));
+
   atlas = new CanvasTexture(canvas);
   atlas.colorSpace = SRGBColorSpace;
   atlas.anisotropy = 4;
   return atlas;
+}
+
+const INKS = [C.cream, C.mustard, C.pink, C.teal, C.terracotta, C.navy, C.olive, C.plum] as const;
+
+/** A made-up album cover: one flat shape on a flat colour, like a lo-fi playlist thumbnail. */
+function drawCover(g: CanvasRenderingContext2D, x: number, y: number, i: number): void {
+  const bg = INKS[(i * 3) % INKS.length]!;
+  let fg = INKS[(i * 5 + 2) % INKS.length]!;
+  if (fg === bg) fg = C.cream;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, 64, 64);
+  g.clip();
+  g.fillStyle = bg;
+  g.fillRect(x, y, 64, 64);
+  g.fillStyle = fg;
+  g.strokeStyle = fg;
+  switch (i % 7) {
+    case 0:
+      g.beginPath();
+      g.arc(x + 32, y + 32, 20, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 1:
+      for (let k = 0; k < 4; k++) g.fillRect(x, y + 8 + k * 14, 64, 6);
+      break;
+    case 2:
+      g.beginPath();
+      g.arc(x + 32, y + 46, 22, Math.PI, 0);
+      g.fill();
+      g.fillRect(x, y + 50, 64, 3);
+      break;
+    case 3:
+      g.beginPath();
+      g.moveTo(x + 32, y + 10);
+      g.lineTo(x + 54, y + 52);
+      g.lineTo(x + 10, y + 52);
+      g.fill();
+      break;
+    case 4:
+      for (let k = 0; k < 16; k++) {
+        if ((k + Math.floor(k / 4)) % 2)
+          g.fillRect(x + (k % 4) * 16, y + Math.floor(k / 4) * 16, 16, 16);
+      }
+      break;
+    case 5:
+      g.lineWidth = 3;
+      for (const r of [8, 15, 22]) {
+        g.beginPath();
+        g.arc(x + 32, y + 32, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      break;
+    default:
+      g.beginPath();
+      g.moveTo(x, y + 44);
+      g.lineTo(x + 44, y);
+      g.lineTo(x + 64, y);
+      g.lineTo(x + 64, y + 20);
+      g.lineTo(x + 20, y + 64);
+      g.lineTo(x, y + 64);
+      g.fill();
+  }
+  g.restore();
+}
+
+/** Gig posters of made-up artists, with nods to Strudel's vocabulary. */
+const POSTER_DESIGNS = [
+  { bg: C.pink, ink: C.navy, title: ['SAWTOOTH', 'SISTERS'], sub: 'live at the Loop' },
+  { bg: C.teal, ink: C.cream, title: ['THE', 'EUCLIDEANS'], sub: '(3,8) world tour' },
+  { bg: C.mustard, ink: C.walnutDark, title: ['VELVET', 'LPF'], sub: 'new LP · out now' },
+  { bg: C.terracotta, ink: C.cream, title: ['HAP & THE', 'PATTERNS'], sub: 'on cassette' },
+  { bg: C.navy, ink: C.mustard, title: ['DJ', 'CYCLE'], sub: 'every friday' },
+  { bg: C.cream, ink: C.terracotta, title: ['MINI', 'NOTATION'], sub: '"bd*4 ~ sd"' },
+  { bg: C.olive, ink: C.cream, title: ['KRINGEL', 'SESSIONS'], sub: 'vol. 2' },
+  { bg: C.plum, ink: C.pink, title: ['SLOW(4)'], sub: 'ambient night' },
+] as const;
+
+function drawPoster(g: CanvasRenderingContext2D, x: number, y: number, i: number): void {
+  const { bg, ink, title, sub } = POSTER_DESIGNS[i]!;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, 128, 256);
+  g.clip();
+  g.fillStyle = bg;
+  g.fillRect(x, y, 128, 256);
+  // The motif, in the top half.
+  g.fillStyle = ink;
+  g.strokeStyle = ink;
+  g.lineWidth = 5;
+  const cx = x + 64;
+  const cy = y + 78;
+  switch (i) {
+    case 0:
+      g.beginPath();
+      g.moveTo(x + 10, cy + 25);
+      for (let k = 0; k < 4; k++) {
+        g.lineTo(x + 10 + k * 27 + 27, cy - 25);
+        g.lineTo(x + 10 + k * 27 + 27, cy + 25);
+      }
+      g.stroke();
+      break;
+    case 1:
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 - Math.PI / 2;
+        g.beginPath();
+        g.arc(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36, 8, 0, Math.PI * 2);
+        if (k === 0 || k === 3 || k === 6) g.fill();
+        else g.stroke();
+      }
+      break;
+    case 2:
+      for (let row = 0; row < 3; row++) {
+        g.globalAlpha = 1 - row * 0.3;
+        g.beginPath();
+        for (let k = 0; k <= 108; k += 3) {
+          const py = cy - 24 + row * 24 + Math.sin(k / 10) * 9;
+          if (k === 0) g.moveTo(x + 10 + k, py);
+          else g.lineTo(x + 10 + k, py);
+        }
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      break;
+    case 3:
+      g.strokeRect(x + 22, cy - 30, 84, 54);
+      g.beginPath();
+      g.arc(x + 46, cy - 4, 9, 0, Math.PI * 2);
+      g.arc(x + 82, cy - 4, 9, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 4:
+      for (const r of [12, 24, 36, 48]) {
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      break;
+    case 5:
+      for (let k = 0; k < 16; k++) {
+        const on = [0, 4, 6, 8, 12, 14].includes(k);
+        const px = x + 16 + (k % 4) * 25;
+        const py = cy - 46 + Math.floor(k / 4) * 25;
+        if (on) g.fillRect(px, py, 20, 20);
+        else g.strokeRect(px + 2, py + 2, 16, 16);
+      }
+      break;
+    case 6:
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30, 20, 9, a + 1, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    default:
+      g.beginPath();
+      g.arc(cx, cy + 20, 42, Math.PI, 0);
+      g.fill();
+      g.fillStyle = bg;
+      for (let k = 0; k < 4; k++) g.fillRect(x, cy + 2 + k * 6, 128, 2);
+  }
+  // Title and tagline.
+  g.fillStyle = ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  title.forEach((line, k) => {
+    let size = 26;
+    g.font = `bold ${size}px "Cooper Black", Rockwell, Georgia, serif`;
+    while (g.measureText(line).width > 116 && size > 12) {
+      size -= 1;
+      g.font = `bold ${size}px "Cooper Black", Rockwell, Georgia, serif`;
+    }
+    g.fillText(line, cx, y + 160 + k * 30);
+  });
+  g.font = '13px "Courier New", ui-monospace, monospace';
+  g.fillText(sub, cx, y + 230);
+  g.restore();
 }

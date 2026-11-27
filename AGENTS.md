@@ -90,7 +90,7 @@ src/scene/
     pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
-    kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, giant tape recorder)
+    kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
