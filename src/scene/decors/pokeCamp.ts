@@ -95,9 +95,10 @@ const C = {
   bulbLight: '#7cc070',
   plate: '#c9a86a',
   pupil: '#1a1a22',
-  mouth: '#7a2630',
-  tongue: '#e86a78',
-  mouthPink: '#a83a52',
+  // Mouths: a thin line in a darker shade of each body.
+  charMouth: '#8a4a28',
+  squirtleMouth: '#3f6f86',
+  bulbaMouth: '#3f7a62',
   // Fire
   flame: '#ff7a2e',
   flameRed: '#f0462a',
@@ -527,24 +528,17 @@ function eyes(
 function charmander(at: Scaled, s: number): void {
   const { part, seg } = at(s);
   for (const side of [-1, 1]) {
-    // Legs, feet and white claws.
-    part('ball', 0.15 * side, 0.2, 0.0, 0.24, 0.32, 0.26, C.charmander);
-    part('ball', 0.16 * side, 0.06, 0.08, 0.22, 0.12, 0.32, C.charmander);
-    for (const dx of [-0.05, 0.05]) {
-      part('cone', (0.16 + dx) * side, 0.05, 0.19, 0.05, 0.09, 0.05, C.white, { x: 1.4 });
-    }
-    // Arms reaching out, as in the artwork.
-    seg([0.24 * side, 0.68, 0.04], [0.4 * side, 0.6, 0.16], 0.12, C.charmander);
-    part('ball', 0.42 * side, 0.6, 0.18, 0.12, 0.11, 0.12, C.charmander);
+    // One stubby leg each side, sunk into the body, and arms reaching out from it.
+    part('ball', 0.14 * side, 0.16, 0.04, 0.26, 0.32, 0.32, C.charmander);
+    seg([0.17 * side, 0.64, 0.04], [0.38 * side, 0.56, 0.16], 0.13, C.charmander);
   }
-  part('ball', 0, 0.4, 0.0, 0.56, 0.46, 0.48, C.charmander);
+  part('ball', 0, 0.36, 0.0, 0.56, 0.5, 0.48, C.charmander);
   part('ball', 0, 0.58, 0.0, 0.48, 0.5, 0.42, C.charmander);
   part('ball', 0, 0.46, 0.1, 0.38, 0.5, 0.32, C.cream);
-  // Big round head, a snout and a wide smile.
+  // Big round head, a snout and a small smile.
   part('ball', 0, 1.0, 0.03, 0.6, 0.54, 0.54, C.charmander);
   part('ball', 0, 0.92, 0.15, 0.44, 0.3, 0.3, C.charmander);
-  part('ball', 0, 0.87, 0.295, 0.22, 0.08, 0.05, C.mouth);
-  part('ball', 0, 0.855, 0.305, 0.12, 0.04, 0.04, C.tongue);
+  part('box', 0, 0.86, 0.285, 0.16, 0.025, 0.03, C.charMouth);
   eyes(part, 0.13, 1.06, 0.26, 0.12, 0.16, C.charEye, 0.3);
   // Tail sweeping to the side and up, a flame at its tip.
   seg([0, 0.3, -0.18], [0.18, 0.28, -0.5], 0.17, C.charmander);
@@ -556,21 +550,19 @@ function charmander(at: Scaled, s: number): void {
 function squirtle(at: Scaled, s: number): void {
   const { part, seg } = at(s);
   for (const side of [-1, 1]) {
-    part('ball', 0.16 * side, 0.18, 0.02, 0.24, 0.3, 0.26, C.squirtle);
-    part('ball', 0.17 * side, 0.06, 0.1, 0.22, 0.12, 0.3, C.squirtle);
-    seg([0.25 * side, 0.68, 0.04], [0.42 * side, 0.52, 0.14], 0.13, C.squirtle);
-    part('ball', 0.44 * side, 0.5, 0.15, 0.13, 0.12, 0.13, C.squirtle);
+    part('ball', 0.15 * side, 0.16, 0.04, 0.26, 0.32, 0.32, C.squirtle);
+    seg([0.2 * side, 0.64, 0.04], [0.4 * side, 0.5, 0.14], 0.14, C.squirtle);
   }
   // Shell, its cream rim, the body and the belly plate.
   part('ball', 0, 0.52, -0.12, 0.62, 0.7, 0.48, C.shell);
   part('ball', 0, 0.52, -0.05, 0.68, 0.74, 0.2, C.rim);
-  part('ball', 0, 0.52, 0.0, 0.5, 0.62, 0.42, C.squirtle);
+  part('ball', 0, 0.5, 0.0, 0.5, 0.66, 0.42, C.squirtle);
   part('ball', 0, 0.48, 0.08, 0.4, 0.52, 0.32, C.rim);
   for (const y of [0.4, 0.55]) part('box', 0, y, 0.235, 0.28, 0.018, 0.02, C.plate);
   part('box', 0, 0.3, 0.235, 0.018, 0.34, 0.02, C.plate);
   // Head, eyes and a small smile.
   part('ball', 0, 1.0, 0.03, 0.58, 0.52, 0.52, C.squirtle);
-  part('ball', 0, 0.88, 0.27, 0.13, 0.03, 0.04, C.mouth);
+  part('box', 0, 0.88, 0.275, 0.12, 0.022, 0.03, C.squirtleMouth);
   eyes(part, 0.13, 1.04, 0.25, 0.13, 0.17, C.squirtleEye, 0.3);
   // Curled tail behind the shell.
   seg([0, 0.24, -0.36], [0, 0.34, -0.62], 0.2, C.squirtle);
@@ -582,21 +574,18 @@ function squirtle(at: Scaled, s: number): void {
 function bulbasaur(at: Scaled, s: number): void {
   const { part } = at(s);
   for (const side of [-1, 1]) {
-    for (const z of [0.2, -0.28]) {
-      part('ball', 0.23 * side, 0.15, z, 0.22, 0.3, 0.24, C.bulbasaur);
-      for (const dx of [-0.05, 0.05]) {
-        part('cone', (0.23 + dx) * side, 0.05, z + 0.07, 0.05, 0.09, 0.05, C.white, { x: 1.4 });
-      }
+    for (const z of [0.14, -0.24]) {
+      part('ball', 0.18 * side, 0.15, z, 0.24, 0.3, 0.26, C.bulbasaur);
     }
     part('cone', 0.22 * side, 0.78, 0.32, 0.13, 0.2, 0.1, C.bulbasaur, { z: -0.5 * side });
     // Dark spots on the flanks.
     part('ball', 0.29 * side, 0.46, 0.02, 0.04, 0.12, 0.16, C.spot);
     part('ball', 0.26 * side, 0.5, -0.24, 0.04, 0.1, 0.12, C.spot);
   }
-  part('ball', 0, 0.42, -0.05, 0.6, 0.46, 0.74, C.bulbasaur);
-  // Wide head, a big open smile and red eyes on the sides of the face.
+  part('ball', 0, 0.37, -0.05, 0.62, 0.48, 0.74, C.bulbasaur);
+  // Wide head, a wide smile and red eyes on the sides of the face.
   part('ball', 0, 0.6, 0.38, 0.7, 0.5, 0.52, C.bulbasaur);
-  part('ball', 0, 0.5, 0.6, 0.32, 0.06, 0.07, C.mouthPink);
+  part('box', 0, 0.5, 0.625, 0.3, 0.025, 0.04, C.bulbaMouth);
   part('ball', 0.08, 0.84, 0.4, 0.13, 0.03, 0.11, C.spot);
   part('ball', -0.14, 0.81, 0.33, 0.1, 0.03, 0.09, C.spot);
   eyes(part, 0.17, 0.67, 0.58, 0.15, 0.13, C.eyeRed, 0.45);
