@@ -119,8 +119,8 @@ Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`
 `src/data/schema.ts`. Reference implementations: `kanjiHarbor.ts` (natural shores, a lit dusk
 scene), `meloCity.ts` (a night scene made of neon), `pokeCamp.ts` (a daylight scene
 whose characters stand right under the front card), `kringelShop.ts` (an indoor-style scene:
-a textured floor instead of terrain, furniture and gear at 1.3–1.4× scale, two side walls
-closing the room), `metaMap.ts` (a flat world map: the
+a textured floor instead of terrain, furniture and gear at 1.3–1.4× scale, two walls facing
+the viewer on either side of the landmark, closing the horizon), `metaMap.ts` (a flat world map: the
 slice itself is a map projection, see below) and `partyScreen.ts` (an abstract product turned
 into a place: a giant unlit screen showing the game, an audience facing it, chat bubbles as
 alpha-tested quads, the site's waves as wavy ground bands). Tools in `decors/kit.ts`:
@@ -162,7 +162,7 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   high), which also shows in the seams between slices; keep tall props off the very edge.
 - **Every prop needs a reason to be there**: never fill the far ground with a random scatter
   of the same furniture (lamps, plants, amps): it reads as clutter, not as a place. Close or
-  frame the space instead (Kringel's side walls carry the shop's records and posters), or let
+  frame the space instead (Kringel's two walls facing the viewer carry the shop's records and posters), or let
   it breathe.
 - **Restraint**: one or two of each accent prop (lanterns, banners, signs) placed where they
   mean something, not a row of them. No props hiding behind the landmark or big objects.

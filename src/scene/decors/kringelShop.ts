@@ -41,9 +41,11 @@ import {
  * reel-to-reel tape recorder in the accent colour (tape loops, Kringel's loops), flanked by
  * speaker stacks, with an upright piano and a modular synth wall on the sides.
  *
- * Two side walls close the shop instead of a scatter of props on the far floor: records on
+ * Instead of a scatter of props on the far floor, two walls facing us close the horizon on
+ * either side of the recorder, each running from the slice edge to just beside it: records on
  * display on the left (sleeves with their disc peeking out, more leaning on a ledge), gig
- * posters of made-up artists and album ads on the right. */
+ * posters of made-up artists and album ads on the right.
+ */
 
 const C = {
   floor: '#b98a5e',
@@ -145,7 +147,7 @@ export function kringelShop(ctx: DecorContext): Group {
   // Speaker stacks on either side of it.
   for (const side of [-1, 1]) {
     const angle = A(0.44 * side);
-    const [x, z] = polar(LANDMARK_R - 4, angle);
+    const [x, z] = polar(LANDMARK_R - 10, angle);
     kit.at(x, 0, z, facing(angle) - 0.2 * side);
     speakerStack(kit);
   }
@@ -241,15 +243,16 @@ export function kringelShop(ctx: DecorContext): Group {
     recordShelf(scaled(1.35), pick);
   }
 
-  // ---- Side walls closing the shop: vinyls on display on the left, posters on the right ---
+  // ---- Two walls facing us on either side of the recorder: vinyls left, posters right -------
 
   for (const side of [-1, 1] as const) {
-    kit.at(0, 0, 0);
-    sideWall(kit, side);
+    const wall = wallFrame(side, half);
+    const bay = wall.length / WALL_BAYS;
+    kit.at(...wall.xyz(0, 0, 0), wall.rot);
+    sideWall(kit, side, wall.length);
     for (let i = 0; i < WALL_BAYS; i++) {
-      const along = WALL_FROM + (i + 0.5) * BAY;
-      kit.at(side * (WALL_X - WALL_T / 2), 0, -along, (-side * Math.PI) / 2);
-      if (side < 0) vinylBay(kit, quads, rand);
+      kit.at(...wall.xyz(-side * (i + 0.5) * bay, 0, 0), wall.rot);
+      if (side < 0) vinylBay(kit, quads, rand, bay);
       else posterBay(kit, quads, i, rand);
     }
   }
@@ -674,53 +677,60 @@ function recordShelf(part: Part, pick: <T>(l: readonly T[]) => T): void {
 // ---------------------------------------------------------------------------------------------
 // Side walls
 
-/** The walls run parallel to the view axis, from just inside the slice edge to the far floor. */
-const WALL_X = 16;
+/**
+ * Each wall stands across the slice, perpendicular to its edge (tangent to the circle through
+ * its ends), so it faces the viewer. It runs from the slice edge to its inner end, just beside
+ * the recorder: `WALL_END_X` from the axis, `WALL_END_Z` away.
+ */
+const WALL_END_X = 10;
+const WALL_END_Z = 60;
 const WALL_T = 0.4;
-const WALL_H = 5.2;
-const WALL_FROM = 31;
-const WALL_TO = 86;
-const WALL_BAYS = 8;
-const BAY = (WALL_TO - WALL_FROM) / WALL_BAYS;
+const WALL_H = 5.5;
+const WALL_BAYS = 4;
 
-/** Plaster wall, walnut wainscot, cornice and pilasters, and a few lit sconces. */
-function sideWall(kit: Kit, side: -1 | 1): void {
-  const x = side * WALL_X;
-  const inner = side * (WALL_X - WALL_T / 2);
-  const zMid = -(WALL_FROM + WALL_TO) / 2;
-  const length = WALL_TO - WALL_FROM;
+/** Local frame of a wall: origin at its outer end, +Z towards the viewer, inwards = -side·X. */
+function wallFrame(side: -1 | 1, half: number) {
+  const edge = half - 0.035;
+  const r = WALL_END_X * Math.sin(edge) + WALL_END_Z * Math.cos(edge);
+  const length = Math.sqrt(WALL_END_X ** 2 + WALL_END_Z ** 2 - r * r);
+  return { ...frame(...polar(r, side * edge), facing(side * edge)), length };
+}
+
+/** Plaster wall, walnut wainscot, cornice and pilasters, and two lit sconces. Wall frame. */
+function sideWall(kit: Kit, side: -1 | 1, length: number): void {
+  const cx = (-side * length) / 2;
   kit
-    .part('box', x, 0, zMid, WALL_T, WALL_H, length, side < 0 ? C.sage : C.plaster)
-    .part('box', inner - side * 0.05, 0, zMid, 0.12, 1.1, length, C.walnut)
-    .part('box', x, WALL_H - 0.25, zMid, WALL_T + 0.3, 0.3, length + 0.3, C.walnut);
+    .part('box', cx, 0, -WALL_T / 2, length, WALL_H, WALL_T, side < 0 ? C.sage : C.plaster)
+    .part('box', cx, 0, 0.05, length, 1.1, 0.12, C.walnut)
+    .part('box', cx, WALL_H - 0.25, -WALL_T / 2, length + 0.3, 0.3, WALL_T + 0.3, C.walnut);
   for (let k = 0; k <= WALL_BAYS; k++) {
-    const z = -(WALL_FROM + k * BAY);
-    kit.part('box', inner - side * 0.1, 0, z, 0.24, WALL_H - 0.2, 0.5, C.walnutDark);
+    const x = (-side * k * length) / WALL_BAYS;
+    kit.part('box', x, 0, 0.1, 0.5, WALL_H - 0.2, 0.24, C.walnutDark);
     if (k % 2 === 1) {
       kit
-        .part('box', inner - side * 0.35, 3.9, z, 0.5, 0.08, 0.08, C.walnutDark)
-        .part('glow', inner - side * 0.6, 3.78, z, 0.3, 0.3, 0.3, C.bulb)
-        .part('cone', inner - side * 0.6, 3.84, z, 0.5, 0.36, 0.5, C.cream);
+        .part('box', x, 4.2, 0.3, 0.08, 0.08, 0.5, C.walnutDark)
+        .part('glow', x, 4.08, 0.6, 0.3, 0.3, 0.3, C.bulb)
+        .part('cone', x, 4.14, 0.6, 0.5, 0.36, 0.5, C.cream);
     }
   }
 }
 
 /** One bay of the record wall: two rows of sleeves with their disc peeking out, a ledge. */
-function vinylBay(kit: Kit, quads: Quads, rand: () => number): void {
+function vinylBay(kit: Kit, quads: Quads, rand: () => number, bay: number): void {
   const axis = { x: Math.PI / 2 };
   for (const y of [2.15, 3.55]) {
-    for (const x of [-2.2, 0, 2.2]) {
+    for (const x of [-1.55, 0, 1.55]) {
       const cover = COVERS[Math.floor(rand() * COVERS.length)]!;
       const peek = rand() < 0.7;
       if (peek) kit.part('cylinder', x + 0.3, y + 0.28, 0.01, 0.94, 0.02, 0.94, C.vinyl, axis);
-      quads.add(kit.matrix, cover, x, y, 0.05, 1.0, 1.0);
+      quads.add(kit.matrix, cover, x, y, 0.05, 0.95, 0.95);
     }
   }
   // A ledge on the wainscot with records leaning against the wall.
-  kit.part('box', 0, 1.1, 0.16, BAY - 0.9, 0.06, 0.34, C.walnutLight);
+  kit.part('box', 0, 1.1, 0.16, bay - 0.6, 0.06, 0.34, C.walnutLight);
   const lean = 0.2;
-  for (let i = 0, n = 2 + Math.floor(rand() * 3); i < n; i++) {
-    const x = -2.6 + i * 1.4 + rand() * 0.4;
+  for (let i = 0, n = 2 + Math.floor(rand() * 2); i < n; i++) {
+    const x = -bay / 2 + 0.75 + i * 1.25 + rand() * 0.3;
     const size = 0.72;
     quads.add(
       kit.matrix,
@@ -735,14 +745,26 @@ function vinylBay(kit: Kit, quads: Quads, rand: () => number): void {
   }
 }
 
+/** The posters on the wall, one per bay: the most Strudel-flavoured ones. */
+const WALL_POSTERS = [0, 1, 3, 5] as const;
+
 /** One bay of the poster wall: a gig poster and two album ads, slightly askew. */
 function posterBay(kit: Kit, quads: Quads, i: number, rand: () => number): void {
   const flip = i % 2 ? -1 : 1;
   const askew = () => ({ z: (rand() - 0.5) * 0.06 });
-  quads.add(kit.matrix, POSTERS[i % POSTERS.length]!, 1.1 * flip, 2.75, 0.03, 1.9, 2.85, askew());
+  quads.add(
+    kit.matrix,
+    POSTERS[WALL_POSTERS[i % WALL_POSTERS.length]!]!,
+    1.1 * flip,
+    2.75,
+    0.03,
+    1.9,
+    2.85,
+    askew(),
+  );
   for (const y of [1.95, 3.45]) {
     const cover = COVERS[Math.floor(rand() * COVERS.length)]!;
-    quads.add(kit.matrix, cover, -1.55 * flip, y, 0.03, 1.15, 1.15, askew());
+    quads.add(kit.matrix, cover, -1.45 * flip, y, 0.03, 1.1, 1.1, askew());
   }
 }
 
