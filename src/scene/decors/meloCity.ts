@@ -38,7 +38,7 @@ import {
  * lemon light. Dark towers outlined in neon line the avenue (one carries an Edgerunners-style
  * billboard, another a vertical "BLIND TEST" sign); a tapered spire and the hero's red and violet
  * slabs stand further out. In the foreground: Kask, the mascot, mixing behind a MeloRadio DJ
- * booth on the left, and a live game on a big screen on the right, watched by its players.
+ * booth on the right, and a live game on a big screen on the left, watched by its players.
  */
 
 const C = {
@@ -234,10 +234,12 @@ export function meloCity(ctx: DecorContext): Group {
   }
 
   // ---- Foreground: Kask at the MeloRadio booth, a live game on a big screen ----------------
+  // The card ring is tilted (its right side rides higher), so the booth goes on the right,
+  // where Kask stays in view under the front card.
 
   {
-    const angle = A(-0.5);
-    const booth = frame(...polar(19, angle), facing(angle) + 0.5);
+    const angle = A(0.52);
+    const booth = frame(...polar(19, angle), facing(angle) - 0.5);
     kit.at(...booth.xyz(0, 0, 0), booth.rot);
     djBooth(kit, signs);
     take(...booth.local(0, -0.3), 4.6);
@@ -250,8 +252,8 @@ export function meloCity(ctx: DecorContext): Group {
     }
   }
   {
-    const angle = A(0.5);
-    const screen = frame(...polar(20.5, angle), facing(angle) - 0.5);
+    const angle = A(-0.55);
+    const screen = frame(...polar(20.5, angle), facing(angle) + 0.5);
     kit.at(...screen.xyz(0, 0, 0), screen.rot);
     gameScreen(kit, signs);
     take(...screen.local(0, 0), 3.8);
