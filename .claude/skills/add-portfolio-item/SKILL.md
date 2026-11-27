@@ -15,30 +15,40 @@ One project = one JSON file in `src/data/projects/<id>.json`, validated by `src/
 
 - The project has a **public deployment URL** (https). No deployment → not in the portfolio.
 - Look it up in the org: `gh repo view Gradigang-Solutions/<repo> --json description,homepageUrl,visibility,languages`.
+  Some projects live on a member's personal account, and many have a local clone next to this
+  repo (`../<repo>`): read its README, `package.json` files and git log (first commit → `year`).
+- Deployment URLs are rarely in the repo (`homepageUrl` is often empty): ask the user.
 - `repo` is only filled when the repository is **public**. Never link a private repo.
 
 ## 2. Collect the information
 
-Ask the user for anything you can't find in the repo (README, package.json, homepage):
+Ask the user for anything you can't find in the repo (README, package.json, homepage).
 
-| Field          | Rule                                                            |
-| -------------- | --------------------------------------------------------------- |
-| `id`           | kebab-case, **equals the file name**                            |
-| `name`         | ≤ 40 chars, the product's display name                          |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)  |
-| `description`  | 1–4 sentences, ≤ 600 chars, English                             |
-| `url`          | public https deployment                                         |
-| `repo`         | optional, public repos only                                     |
-| `year`         | year of first public release                                    |
-| `status`       | `live` · `beta` · `archived`                                    |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`            |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`) |
-| `tags`         | 0–6 lowercase topic tags                                        |
-| `featured`     | `true` only for the few flagship projects                       |
-| `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`    |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)    |
-| `scene.decor`  | `city` · `port` · `forest` · `peaks` · `meadow` (placeholder)   |
+**Always ask for visuals too**, before designing anything:
+
+- screenshots of the project (its art direction: palette, typography, mood), and
+- inspiration images for its decor slice (places, paintings, prints, photos).
+
+Write down the palette you extract (hex values) as named constants at the top of the decor file.
+
+| Field          | Rule                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `id`           | kebab-case, **equals the file name**                                                                                 |
+| `name`         | ≤ 40 chars, the product's display name                                                                               |
+| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                       |
+| `description`  | 1–4 sentences, ≤ 600 chars, English                                                                                  |
+| `url`          | public https deployment                                                                                              |
+| `repo`         | optional, public repos only                                                                                          |
+| `year`         | year of first public release                                                                                         |
+| `status`       | `live` · `beta` · `archived`                                                                                         |
+| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                 |
+| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                      |
+| `tags`         | 0–6 lowercase topic tags                                                                                             |
+| `featured`     | `true` only for the few flagship projects                                                                            |
+| `media.cover`  | optional, `projects/<id>/cover.webp` or `.avif` in `public/`                                                         |
+| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                     |
+| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                         |
+| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`) |
 
 Template:
 
@@ -75,17 +85,72 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
 - **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
   seen from ~10 m high with a dusk sky behind. The decor illustrates the project's theme
   (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
-  `scene.decor` picks a placeholder builder in `src/scene/decors.ts` until a bespoke decor exists.
+  `scene.decor` picks a builder in `src/scene/decors/` (see "Bespoke decor" below).
 - **Accent color**: one saturated color per project (lightness ~60–75 %). Avoid reusing an
   accent already taken — check `grep -h accent src/data/projects/*.json`. It drives the
   placeholder card art, the slice's landmark glow and the UI highlight.
 - **Shapes**: low-poly, flat-shaded, stylized. One accent-coloured **landmark** per slice, far
   enough (≥ 40 m) to read as a silhouette; props start ≥ ~15 m from the viewer.
-- **Custom decor** (`media.model`): stylized GLB laid out in slice space — the viewer at the
+- **GLB decor** (`media.model`, not wired in yet): stylized GLB laid out in slice space — the viewer at the
   origin, the slice centred on -Z, 60° wide, from 7 m to 95 m, Y up, ground at y = 0. No baked
   lighting that fights the scene lights.
+- **Text in the decor** (signs, banners, sails): draw it once on a canvas atlas with a CJK-aware
+  font stack (`"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`) and put the quads
+  through `Quads` (one draw call). Nodding to the project's content (game modes, key words) works
+  well: Kanji Battle's nobori show 漢字 · かるた · 読み · 戦.
 - **Typography / UI**: UI stays in the DOM (`src/ui/`), dark glass panels, accent used sparingly.
 - **Motion**: slow and calm. Everything must respect `prefers-reduced-motion`.
+
+### Bespoke decor (procedural)
+
+Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`, exported as a
+`DecorBuilder`, registered in `src/scene/decors/index.ts` and added to the `scene.decor` enum in
+`src/data/schema.ts`. Reference implementation: `kanjiHarbor.ts`. Tools in `decors/kit.ts`:
+
+- `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
+  `pyramid`, `gable`, `cylinder`, `ball`, `rock`, `glow` for unlit lanterns…). `at()` sets an
+  object frame, `part()` adds a primitive in it. One `InstancedMesh` per primitive for the whole
+  slice, so hundreds of objects cost ~10 draw calls.
+- `arc` / `arcWall`: flat ground bands and curved walls (quays, shores, water); `polar`,
+  `facing` to place things by distance and angle; `washiTexture` for a paper grain.
+- `Quads` + a canvas atlas for textured flat things; `mergeParts` + `accentMaterial` for the
+  landmark (one mesh in the accent colour).
+
+Composition rules learned on the first decor (camera 12 m high, pitch 14°):
+
+- The visible ground starts at **r ≈ 16 m**; everything nearer is never seen.
+- The front card covers the middle of the screen: **keep the centre open** (low props only) so
+  the landmark and the background read through the card. Put bulky foreground props (stalls,
+  groves) towards the sides, at a modest size, and use them to frame the view.
+- Tall things near the slice edges spill into the neighbours' view: keep them short there.
+- Stylised people/animals read better ~1.15–1.5× life size.
+- Layer it, and keep it airy: a composed foreground (r 16–30, the most visible part — put the
+  detail there), a middle ground with the landmark (r 35–60), then let the view breathe. An
+  open view (sea, plain) to the slice's edge beats a cluttered far shore, and costs less.
+- Every slice ends with a **clean cut at `SLICE_OUTER`**: the disc's edge is part of the look,
+  never extend a ground past it.
+- **Restraint**: one or two of each accent prop (lanterns, banners, signs) placed where they
+  mean something, not a row of them. No props hiding behind the landmark or big objects.
+- **Physical coherence pass** before shipping: nothing floats (hanging things need a rope or
+  a cord, flags a pole and rod), supports reach what they hold (posts → awning computed from
+  its slope), hulls sit slightly in the water, plants grow from soil rather than pavement.
+- **Natural shapes**: never leave coasts, rivers or fields as raw ring sectors with straight
+  radial edges. Draw the outline as a smoothed curve (Catmull-Rom through a few hand-placed
+  points), extrude the land with the water body as a hole (`ExtrudeGeometry`: its side walls
+  become the shore), and test placements against that polygon (`kanjiHarbor.ts`: `land`,
+  `walkShore`, `insidePolygon`).
+- **Readable foreground**: compose it, don't scatter it. Lay out the near objects in one local
+  frame around a clear axis (Kanji Battle: pier → torii), a few distinct groups (2 stalls with
+  their customers, one banner row), symmetric-ish. Random scatter is for the far ground only.
+- **No overlaps**: keep an occupancy list (position + radius) and check it before placing each
+  house/tree/boat; place the big structures first, fillers (trees, rocks, foam) last.
+- Thin, flat things that should read in 3D (sails, signs) need an angle to the view, or they
+  look like stickers.
+- Use the slice's own `ctx.rand` and the `density` multiplier for every scattered count.
+- Target **≤ 25 draw calls** per slice.
+
+To review a decor: `pnpm dev`, rotate to the project (arrow keys), wait for the disc to settle (it
+trails the cards), then press `H` (dev only) to hide the cards and see the slice unobstructed.
 
 ## 4. Performance budget (three.js)
 
@@ -101,6 +166,11 @@ Check each item before adding 3D assets:
   repeated objects; merge static meshes. Watch `renderer.info` in the dev debug panel.
 - **Loading**: models load lazily (on focus/approach), never block the first paint. The DOM list
   must work without WebGL.
+- **Decor build time**: a slice is built in a single frame, so keep a warm build **≤ 3 ms**
+  (measure: import the builder in the dev console and time ~40 builds, median). Placement
+  loops dominate: sample only where things can go (not the whole slice then reject), run the
+  cheap tests first, use squared distances (`Math.hypot` is slow in hot loops), and keep
+  polygons light (~50 points per shore).
 - **No per-frame allocations** in `update()` (reuse vectors/colors); no raycast per pointer event.
 - **Dispose** geometries, materials and textures when removing an object.
 - **Pixel ratio** stays capped at 2; no post-processing pass without measuring its cost on mobile.

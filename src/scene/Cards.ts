@@ -13,8 +13,9 @@ import { seededRandom } from './random.ts';
 
 export const CARD_WIDTH = 4;
 export const CARD_HEIGHT = CARD_WIDTH * (9 / 16);
-const TEXTURE_WIDTH = 1024;
-const TEXTURE_HEIGHT = 576;
+/** Logical size of the card art: drawing code uses these units, whatever the texture size. */
+const ART_WIDTH = 1024;
+const ART_HEIGHT = 576;
 
 export interface CardLayout {
   /** Distance from the camera to the card ring. */
@@ -59,6 +60,7 @@ const fragmentShader = /* glsl */ `
   uniform float uFocus;
   uniform float uOpacity;
   uniform float uAlpha;
+  uniform float uHover;
   varying vec2 vUv;
 
   void main() {
@@ -69,6 +71,8 @@ const fragmentShader = /* glsl */ `
     float alpha = 1.0 - smoothstep(-aa, 0.0, d);
     // See-through cards to glimpse the decor behind; the text area stays a bit denser.
     float material = mix(uAlpha, 1.0, smoothstep(0.45, 0.0, vUv.y) * 0.5);
+    // Hovered: almost opaque.
+    material = mix(material, max(material, 0.97), uHover);
     alpha *= material * uOpacity;
     if (alpha < 0.01) discard;
 
@@ -102,10 +106,14 @@ export class Cards {
   };
   private hoveredIndex = -1;
 
-  constructor(projects: Project[], anisotropy: number) {
+  /**
+   * @param textureWidth width of the card textures in pixels: match the front card's size on
+   *   screen in device pixels, or the text gets upscaled and blurry.
+   */
+  constructor(projects: Project[], anisotropy: number, textureWidth: number) {
     this.group.add(this.ring);
     projects.forEach((project, index) => {
-      const map = new CanvasTexture(drawCard(project));
+      const map = new CanvasTexture(drawCard(project, textureWidth / ART_WIDTH));
       map.colorSpace = SRGBColorSpace;
       map.anisotropy = anisotropy;
       const material = new ShaderMaterial({
@@ -118,6 +126,7 @@ export class Cards {
           uSize: { value: [CARD_WIDTH, CARD_HEIGHT] },
           uFocus: { value: 0 },
           uOpacity: { value: 1 },
+          uHover: { value: 0 },
           uBend: this.bend,
           uCurve: this.curve,
           uAlpha: this.alpha,
@@ -172,8 +181,10 @@ export class Cards {
 
       const uniforms = mesh.material.uniforms;
       const focus = 1 - smoothstep(0, 0.9, Math.abs(offset));
-      const hover = i === this.hoveredIndex ? 0.25 : 0;
+      const hovered = i === this.hoveredIndex;
+      const hover = hovered ? 0.25 : 0;
       uniforms.uFocus!.value += (Math.min(1, focus + hover) - uniforms.uFocus!.value) * k;
+      uniforms.uHover!.value += ((hovered ? 1 : 0) - uniforms.uHover!.value) * k;
       uniforms.uOpacity!.value = 1 - smoothstep(maxAngle - spacing, maxAngle, Math.abs(angle));
       mesh.scale.setScalar(0.86 + 0.14 * focus + hover * 0.08);
     }
@@ -198,13 +209,15 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * project's accent colour, then the streaming-style title block. Replaced by `media.cover`
  * once real covers exist.
  */
-function drawCard(project: Project): HTMLCanvasElement {
+function drawCard(project: Project, scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = TEXTURE_WIDTH;
-  canvas.height = TEXTURE_HEIGHT;
+  canvas.width = Math.round(ART_WIDTH * scale);
+  canvas.height = Math.round(ART_HEIGHT * scale);
   const ctx = canvas.getContext('2d')!;
-  const w = TEXTURE_WIDTH;
-  const h = TEXTURE_HEIGHT;
+  // Draw in logical units; the canvas resolution only changes the sharpness.
+  ctx.scale(scale, scale);
+  const w = ART_WIDTH;
+  const h = ART_HEIGHT;
   const accent = project.scene.accent;
   const rand = seededRandom(project.id);
 

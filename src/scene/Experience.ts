@@ -43,7 +43,7 @@ const tunables = {
   /** Resting fold of the cards (0 = flat). */
   cardCurve: 0.04,
   /** Card opacity, so the decor shows through (1 = opaque). */
-  cardOpacity: 0.85,
+  cardOpacity: 0.92,
   /** How long the disc trails behind the cards (higher = tighter). */
   discFollow: 3,
   tiltDeg: 10,
@@ -97,7 +97,11 @@ export class Experience {
 
     this.carousel = new Carousel(projects.length);
     this.world = new World(projects, this.quality.density);
-    this.cards = new Cards(projects, this.renderer.capabilities.getMaxAnisotropy());
+    this.cards = new Cards(
+      projects,
+      this.renderer.capabilities.getMaxAnisotropy(),
+      cardTextureWidth(this.pixelRatio),
+    );
     this.camera.add(this.cards.group);
     this.scene.add(this.world.group, this.camera, this.sky);
 
@@ -130,6 +134,14 @@ export class Experience {
         folder.add(tunables, 'tiltDeg', -30, 30, 0.5);
         folder.onChange(() => this.applyLayout());
         folder.add({ quality: this.quality.tier }, 'quality').disable();
+        // `H` hides the cards, to inspect the decor without them.
+        const cardsToggle = debug.gui.add(this.cards.group, 'visible').name('cards (H)');
+        window.addEventListener('keydown', (event) => {
+          if (event.key.toLowerCase() !== 'h' || event.repeat || isTyping(event)) return;
+          if (event.metaKey || event.ctrlKey || event.altKey) return;
+          this.cards.group.visible = !this.cards.group.visible;
+          cardsToggle.updateDisplay();
+        });
         this.debug = debug;
       });
     }
@@ -319,6 +331,8 @@ export class Experience {
 
   /** Lowers the pixel ratio step by step if the average frame stays slow. */
   private adaptResolution(delta: number): void {
+    // Ignore hitches (tab switch, a slice being built): only sustained slowness counts.
+    if (delta > 0.1) return;
     this.frameTimes.sum += delta;
     this.frameTimes.count++;
     if (this.frameTimes.sum < 2) return;
@@ -329,4 +343,20 @@ export class Experience {
       this.resize();
     }
   }
+}
+
+/**
+ * Width of the card textures: the front card's width on screen in device pixels (hover makes it
+ * ~8 % bigger), rounded up to a 512 px step, between 1024 and 2048. Computed once at start-up.
+ */
+function cardTextureWidth(pixelRatio: number): number {
+  const portrait = window.innerHeight > window.innerWidth;
+  const share = portrait ? tunables.cardScreenWidthPortrait : tunables.cardScreenWidth;
+  const needed = window.innerWidth * pixelRatio * share * 1.1;
+  return MathUtils.clamp(Math.ceil(needed / 512) * 512, 1024, 2048);
+}
+
+function isTyping(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  return !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
