@@ -42,7 +42,7 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
 - Below the cards, the viewer stands above a ground split into **slices, one per project**.
   Each slice holds a small **3D decor tied to the project** (e.g. a Hong-Kong-like mini city
   for the Chinese-learning site, an Edo-era Japanese harbour for the Japanese one, a
-  monster-catching meadow for the creature mini-game…).
+  Pokémon meadow with a campfire for the Pokémon quiz…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -86,6 +86,7 @@ src/scene/
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
+    pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -96,8 +97,9 @@ src/data/         schema + one JSON per project
 
 ## Status
 
-Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour) and
-**MeloMatch** (bespoke decor `melo-city`, a neon night city). Their cards show a screenshot of the live site. The other 7 entries are placeholders (`tags` contain
+Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
+**MeloMatch** (bespoke decor `melo-city`, a neon night city) and **Pokésino** (bespoke decor
+`poke-camp`, a sunny meadow with a campfire). Their cards show a screenshot of the live site. The other 6 entries are placeholders (`tags` contain
 `placeholder`) whose cards fall back to a generated art, and placeholder decors are generic low-poly primitives. Next steps: real
 projects replacing the placeholders, tuning of the camera and ring,
 loading/unloading of far slices when the project count grows.

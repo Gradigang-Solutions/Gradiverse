@@ -1,0 +1,19 @@
+{
+  "id": "pokesino",
+  "name": "Pokésino",
+  "tagline": "Spin the reels and be the fastest to name the Pokémon that fits every rule.",
+  "description": "Pokésino is a real-time multiplayer Pokémon quiz with a casino twist: a slot machine draws constraints — a type pair, a generation, a colour… — and the first player to name a Pokémon that matches them all wins the round. Open a room, share its code and play with friends, or switch to the cry, silhouette and Pokédex-entry quizzes.",
+  "url": "https://pokesino.xyz",
+  "status": "live",
+  "kind": "game",
+  "stack": ["React", "TypeScript", "Vite", "Socket.IO", "Node.js"],
+  "tags": ["pokemon", "quiz", "multiplayer", "fan-game"],
+  "featured": true,
+  "media": {
+    "cover": "projects/pokesino/cover.webp"
+  },
+  "scene": {
+    "accent": "#f24b3f",
+    "decor": "poke-camp"
+  }
+}

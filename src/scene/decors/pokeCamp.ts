@@ -1,0 +1,683 @@
+import {
+  BufferGeometry,
+  CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  Quaternion,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+import {
+  accentMaterial,
+  arc,
+  type AtlasCell,
+  type DecorContext,
+  facing,
+  frame,
+  Kit,
+  limb,
+  mergeParts,
+  type PartRotation,
+  polar,
+  type Primitive,
+  Quads,
+  SLICE_INNER,
+  SLICE_OUTER,
+  washiTexture,
+} from './kit.ts';
+
+/**
+ * Pokésino — a sunny meadow from the early Pokémon games, where a trainer camps with the three
+ * Kanto starters.
+ *
+ * In the foreground, right under the front card, a campfire in a sandy clearing: the trainer
+ * (red cap, red vest, jeans, a Poké Ball in hand) stands behind it facing us, Squirtle at his
+ * side, Charmander and Bulbasaur warming up on either side. A sandy path winds from the camp to
+ * the landmark, a Pokémon Center whose red roof is in the accent colour. Two patches of berry
+ * trees behind small white fences frame the camp, a pond lies on the left, tufts of tall grass
+ * and round trees dot the plain, and a wooden sign by the path shows the game's slot-machine
+ * logo.
+ */
+
+const C = {
+  grass: '#79b94a',
+  grassDark: '#3f8a3a',
+  tallGrass: '#2f7a3a',
+  sand: '#e2c48a',
+  soil: '#7a4a2c',
+  soilEdge: '#5a3520',
+  fence: '#f3f0e6',
+  water: '#5cb4e0',
+  lily: '#4f9a3c',
+  stone: '#9a9a92',
+  stoneDark: '#77776f',
+  trunk: '#7a5236',
+  log: '#6a4428',
+  ash: '#3b3330',
+  leaves: '#3f9a45',
+  leavesLight: '#5cb54c',
+  leavesDark: '#2f7d3c',
+  // Pokémon Center
+  wall: '#f6f1e4',
+  wallBase: '#d8d0c0',
+  glass: '#8fcfe8',
+  frame: '#56606e',
+  stripe: '#d9453c',
+  // Trainer
+  skin: '#f1c49a',
+  hair: '#6b4a32',
+  cap: '#d8343a',
+  vest: '#d8403a',
+  black: '#24242a',
+  white: '#f4f4f0',
+  jeans: '#4f9fd0',
+  pack: '#e6bd3e',
+  // Starters
+  charmander: '#f08a3c',
+  cream: '#f6e2ae',
+  charEye: '#1f4d5a',
+  squirtle: '#82c7dc',
+  shell: '#a8683a',
+  rim: '#f0dca0',
+  squirtleEye: '#6a2a3a',
+  bulbasaur: '#7ccaa6',
+  spot: '#4f9a7c',
+  bulb: '#5aa860',
+  bulbDark: '#3f8a48',
+  eyeRed: '#c8303a',
+  // Fire
+  flame: '#ff7a2e',
+  flameRed: '#f0462a',
+  flameCore: '#ffd24a',
+  ember: '#ffb04a',
+} as const;
+
+/** Berry colours: Cheri, Pecha, Oran, Sitrus, Chesto. */
+const BERRIES = ['#d8323c', '#ef86b6', '#4a7fd8', '#f0c93a', '#7a4bb0'] as const;
+
+/** Where the camp sits: close to the viewer, under the front card. */
+const CAMP_R = 18.6;
+const CAMP_T = 0.02;
+/** The Pokémon Center, at the end of the path. */
+const CENTER_R = 64;
+const CENTER_T = 0.1;
+
+type Point = [x: number, z: number];
+type V3 = [number, number, number];
+type Part = (
+  primitive: Primitive,
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string,
+  rotation?: PartRotation,
+) => void;
+
+export function pokeCamp(ctx: DecorContext): Group {
+  const { rand, density } = ctx;
+  const half = ctx.halfAngle;
+  const A = (t: number) => t * half;
+  const between = (min: number, max: number) => min + rand() * (max - min);
+  const count = (n: number) => Math.max(1, Math.round(n * density));
+
+  const group = new Group();
+  const kit = new Kit();
+  const quads = new Quads(signAtlas());
+
+  const taken: { x: number; z: number; r: number }[] = [];
+  const isFree = (x: number, z: number, r: number) =>
+    taken.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + r) ** 2);
+  const take = (x: number, z: number, r: number) => taken.push({ x, z, r });
+  const inSlice = (x: number, z: number, margin: number) => {
+    const r = Math.sqrt(x * x + z * z);
+    return Math.abs(Math.atan2(x, -z)) < half - margin / r && r < SLICE_OUTER - margin;
+  };
+
+  // ---- Ground: the meadow, the camp clearing and the path to the Center ---------------------
+
+  const [campX, campZ] = polar(CAMP_R, A(CAMP_T));
+  const centerAngle = A(CENTER_T);
+  const center = frame(...polar(CENTER_R, centerAngle), facing(centerAngle));
+  const [doorX, doorZ] = center.local(0, 7);
+
+  const path = pathLine([
+    [campX, campZ],
+    polar(27, A(0.2)),
+    polar(38, A(0.24)),
+    polar(48, A(0.06)),
+    [doorX, doorZ],
+  ]);
+  const toPath = (x: number, z: number) => distanceToLine(path, x, z);
+
+  group.add(
+    arc(SLICE_INNER, SLICE_OUTER, -half, half, C.grass, 0.02, washiTexture()),
+    ribbon(path, 2.6, 0.04, C.sand),
+    disc(campX, campZ, 4.6, 0.05, C.sand),
+  );
+  take(campX, campZ, 5.2);
+
+  // ---- Landmark: the Pokémon Center ---------------------------------------------------------
+
+  kit.at(...center.xyz(0, 0, 0), center.rot);
+  pokemonCenter(kit, quads);
+  group.add(centerRoof(ctx, center.xyz(0, 0, 0), center.rot));
+  // Its forecourt, where the path ends.
+  kit.at(...center.xyz(0, 7.2, 0.03), center.rot);
+  kit.part('box', 0, 0, 0, 9, 0.04, 4.6, C.sand);
+  take(...center.local(0, 0), 12);
+  take(...center.local(0, 7.2), 4);
+
+  // ---- The camp: a campfire, the trainer and the three starters -----------------------------
+
+  const camp = frame(campX, campZ, facing(A(CAMP_T)));
+  kit.at(campX, 0.05, campZ, camp.rot);
+  campfire(kit);
+
+  /** Heading of an object at camp-local (x, z): towards the fire, turned towards us by `toView`. */
+  const heading = (x: number, z: number, toView: number) => {
+    const [wx, wz] = camp.local(x, z);
+    const toFire = Math.atan2(campX - wx, campZ - wz);
+    const toViewer = Math.atan2(-wx, -wz);
+    let delta = toViewer - toFire;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    return toFire + delta * toView;
+  };
+  const place = (x: number, z: number, toView: number) => {
+    kit.at(...camp.xyz(x, z, 0.05), heading(x, z, toView));
+    return scaled(kit);
+  };
+
+  trainer(place(1.1, -2.8, 0.85), 1.3);
+  squirtle(place(-1.5, -2.4, 0.6), 1.25);
+  charmander(place(-2.9, 0.2, 0.45), 1.25);
+  bulbasaur(place(2.8, 0.4, 0.45), 1.25);
+
+  // A log to sit on, behind the fire.
+  kit.at(...camp.xyz(-0.2, -3.9, 0.05), camp.rot);
+  kit.part('cylinder', 0, 0.22, 0, 0.5, 2.4, 0.5, C.log, { z: Math.PI / 2 });
+
+  // ---- Berry patches framing the camp -------------------------------------------------------
+
+  for (const [t, r, turn] of [
+    [-0.62, 21.5, 0.25],
+    [0.64, 22.5, -0.3],
+  ] as const) {
+    const angle = A(t);
+    const patch = frame(...polar(r, angle), facing(angle) + turn);
+    kit.at(...patch.xyz(0, 0, 0), patch.rot);
+    berryPatch(kit, rand);
+    take(...patch.local(0, -0.3), 4.6);
+  }
+
+  // ---- The Pokésino sign by the path ---------------------------------------------------------
+
+  {
+    const angle = A(0.42);
+    const [x, z] = polar(26.5, angle);
+    kit.at(x, 0, z, facing(angle) - 0.25);
+    kit
+      .part('cylinder', -1.3, 0, 0, 0.16, 2.5, 0.16, C.log)
+      .part('cylinder', 1.3, 0, 0, 0.16, 2.5, 0.16, C.log)
+      .part('box', 0, 1.2, 0, 3.0, 1.25, 0.1, C.log);
+    quads.add(kit.matrix, SIGN, 0, 1.82, 0.06, 2.85, 1.07);
+    take(x, z, 2);
+  }
+
+  // ---- A pond on the left --------------------------------------------------------------------
+
+  {
+    const angle = A(-0.5);
+    const [x, z] = polar(40, angle);
+    const radius = 5.5;
+    group.add(disc(x, z, radius, 0.06, C.water));
+    for (let i = 0, n = 16; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + between(-0.1, 0.1);
+      const s = between(0.7, 1.3);
+      kit.at(x + Math.cos(a) * radius, 0.05, z + Math.sin(a) * radius, rand() * Math.PI);
+      kit.part('rock', 0, 0.1, 0, s * 1.4, s * 0.7, s, rand() < 0.5 ? C.stone : C.stoneDark);
+    }
+    for (const [dx, dz, s] of [
+      [-1.6, 1.2, 1.1],
+      [1.8, -0.6, 0.9],
+      [0.4, 2.6, 0.7],
+    ] as const) {
+      kit.at(x + dx, 0.07, z + dz, rand() * Math.PI);
+      kit.part('cylinder', 0, 0, 0, s, 0.04, s, C.lily);
+    }
+    take(x, z, radius + 1.2);
+  }
+
+  // ---- Round trees on the plain, then tall grass and flowers -------------------------------
+
+  for (let placed = 0, tries = 0, n = count(22); placed < n && tries < 260; tries++) {
+    const r = between(28, SLICE_OUTER - 3);
+    const angle = rand() < 0.5 ? between(-half, A(-0.3)) : between(A(0.42), half);
+    const [x, z] = polar(r, angle);
+    if (!inSlice(x, z, 3) || !isFree(x, z, 2.4) || toPath(x, z) < 4) continue;
+    kit.at(x, 0, z, rand() * Math.PI);
+    roundTree(kit, between(0.8, 1.25), rand);
+    take(x, z, 2.2);
+    placed++;
+  }
+
+  for (let placed = 0, tries = 0, n = count(16); placed < n && tries < 200; tries++) {
+    const [x, z] = polar(between(24, 70), between(-half, half));
+    if (!inSlice(x, z, 2) || !isFree(x, z, 1.6) || toPath(x, z) < 2.6) continue;
+    for (let i = 0, blades = 5 + Math.floor(rand() * 4); i < blades; i++) {
+      const s = between(0.5, 0.8);
+      kit.at(x + between(-1.1, 1.1), 0, z + between(-1.1, 1.1), rand() * Math.PI);
+      kit.part('cone', 0, 0, 0, s, s * 2.2, s, rand() < 0.5 ? C.tallGrass : C.grassDark);
+    }
+    take(x, z, 1.4);
+    placed++;
+  }
+
+  const flowers = ['#ffffff', '#ffd84a', '#ff8fb0'] as const;
+  for (let i = 0, n = count(90); i < n; i++) {
+    const [x, z] = polar(between(16, 70), between(-half, half));
+    if (!inSlice(x, z, 1) || !isFree(x, z, 0.3) || toPath(x, z) < 1.8) continue;
+    kit.at(x, 0.12, z, 0);
+    kit.part('ball', 0, 0, 0, 0.32, 0.18, 0.32, flowers[i % flowers.length]!);
+  }
+
+  group.add(...kit.build());
+  const signs = quads.build();
+  if (signs) group.add(signs);
+  return group;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ground
+
+/** Smoothed path through a few control points, as dense points. */
+function pathLine(points: Point[]): Point[] {
+  const curve = new CatmullRomCurve3(
+    points.map(([x, z]) => new Vector3(x, 0, z)),
+    false,
+    'centripetal',
+  );
+  return curve.getSpacedPoints(40).map((p): Point => [p.x, p.z]);
+}
+
+/** Flat band of width `width` along a polyline. Owned by the slice. */
+function ribbon(points: Point[], width: number, y: number, color: string): Mesh {
+  const positions: number[] = [];
+  const side = (i: number): Point => {
+    const [ax, az] = points[Math.max(0, i - 1)]!;
+    const [bx, bz] = points[Math.min(points.length - 1, i + 1)]!;
+    const length = Math.hypot(bx - ax, bz - az) || 1;
+    return [((az - bz) / length) * (width / 2), ((bx - ax) / length) * (width / 2)];
+  };
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, az] = points[i]!;
+    const [bx, bz] = points[i + 1]!;
+    const [sax, saz] = side(i);
+    const [sbx, sbz] = side(i + 1);
+    // prettier-ignore
+    positions.push(
+      ax - sax, y, az - saz,  bx - sbx, y, bz - sbz,  bx + sbx, y, bz + sbz,
+      ax - sax, y, az - saz,  bx + sbx, y, bz + sbz,  ax + sax, y, az + saz,
+    );
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, new MeshLambertMaterial({ color, side: DoubleSide }));
+}
+
+/** Flat disc on the ground (clearings, ponds). Owned by the slice. */
+function disc(x: number, z: number, radius: number, y: number, color: string): Mesh {
+  const geometry = new CircleGeometry(radius, 28).rotateX(-Math.PI / 2);
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ color }));
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+function distanceToLine(line: Point[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1]!;
+    const [bx, bz] = line[i]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const ex = x - ax - t * dx;
+    const ez = z - az - t * dz;
+    best = Math.min(best, ex * ex + ez * ez);
+  }
+  return Math.sqrt(best);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Props
+
+/** `part()` and `limb()` in the current frame, with every size and offset multiplied by `s`. */
+function scaled(kit: Kit) {
+  return (s: number) => {
+    const part: Part = (primitive, x, y, z, sx, sy, sz, color, rotation) => {
+      kit.part(primitive, x * s, y * s, z * s, sx * s, sy * s, sz * s, color, rotation);
+    };
+    const bone = (a: V3, b: V3, thickness: number, color: string) =>
+      limb(
+        kit,
+        [a[0] * s, a[1] * s, a[2] * s],
+        [b[0] * s, b[1] * s, b[2] * s],
+        thickness * s,
+        color,
+      );
+    return { part, bone };
+  };
+}
+
+type Scaled = ReturnType<typeof scaled>;
+
+function campfire(kit: Kit): void {
+  // Ash bed and a ring of stones.
+  kit.part('cylinder', 0, 0, 0, 2.1, 0.05, 2.1, C.ash);
+  for (let i = 0, n = 10; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    kit.part(
+      'rock',
+      Math.cos(a) * 1.25,
+      0.14,
+      Math.sin(a) * 1.25,
+      0.6,
+      0.42,
+      0.5,
+      i % 2 ? C.stone : C.stoneDark,
+      { y: a },
+    );
+  }
+  // Logs leaning together in a tent.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    limb(kit, [Math.cos(a) * 0.95, 0.08, Math.sin(a) * 0.95], [0, 1.0, 0], 0.17, C.log);
+  }
+  // Flames: an orange body, red tongues on the sides and a yellow core peeking out in front.
+  kit
+    .part('glowCone', 0, 0.1, 0, 1.05, 1.9, 1.05, C.flame)
+    .part('glowCone', 0.32, 0.1, -0.12, 0.6, 1.25, 0.6, C.flameRed, { z: -0.18 })
+    .part('glowCone', -0.34, 0.1, 0.05, 0.62, 1.4, 0.62, C.flameRed, { z: 0.2 })
+    .part('glowCone', 0.05, 0.1, 0.32, 0.6, 1.3, 0.6, C.flameCore)
+    .part('glowCone', -0.12, 0.1, 0.42, 0.34, 0.8, 0.34, C.flameCore, { x: 0.15 });
+  for (const [x, y, z] of [
+    [0.3, 2.3, 0.1],
+    [-0.25, 2.6, -0.1],
+    [0.05, 2.95, 0.15],
+  ] as const) {
+    kit.part('glow', x, y, z, 0.12, 0.12, 0.12, C.ember);
+  }
+}
+
+/** The trainer from the first games, facing +Z, a Poké Ball above his right hand. */
+function trainer(at: Scaled, s: number): void {
+  const { part, bone } = at(s);
+  for (const side of [-1, 1]) {
+    part('box', 0.13 * side, 0, 0.03, 0.18, 0.12, 0.32, C.black);
+    part('box', 0.13 * side, 0.1, 0.0, 0.17, 0.06, 0.22, C.cap);
+    part('cylinder', 0.13 * side, 0.14, 0, 0.22, 0.7, 0.22, C.jeans);
+  }
+  part('box', 0, 0.78, 0, 0.46, 0.16, 0.25, C.jeans);
+  part('box', 0, 0.9, 0, 0.42, 0.5, 0.24, C.black);
+  part('box', 0, 0.92, 0, 0.47, 0.47, 0.27, C.vest);
+  part('box', 0, 0.92, 0.137, 0.07, 0.45, 0.01, C.white);
+  part('box', 0, 1.36, 0.0, 0.32, 0.1, 0.26, C.white);
+  part('box', 0, 0.94, -0.22, 0.38, 0.44, 0.18, C.pack);
+  // Arms: the left hand in a pocket, the right one forward under the Poké Ball.
+  for (const side of [-1, 1]) part('ball', 0.27 * side, 1.3, 0, 0.18, 0.18, 0.18, C.black);
+  bone([-0.29, 1.3, 0], [-0.31, 1.1, 0], 0.14, C.black);
+  bone([-0.31, 1.1, 0], [-0.26, 0.82, 0.06], 0.1, C.skin);
+  bone([0.29, 1.3, 0], [0.31, 1.1, 0.02], 0.14, C.black);
+  bone([0.31, 1.1, 0.02], [0.33, 0.96, 0.08], 0.1, C.skin);
+  bone([0.33, 0.96, 0.08], [0.34, 1.06, 0.34], 0.1, C.skin);
+  part('ball', 0.34, 1.04, 0.28, 0.12, 0.12, 0.12, C.black);
+  part('ball', 0.34, 1.1, 0.37, 0.12, 0.08, 0.12, C.skin);
+  part('ball', 0.34, 1.3, 0.38, 0.15, 0.15, 0.15, C.cap);
+  part('cylinder', 0.34, 1.28, 0.38, 0.16, 0.03, 0.16, C.white);
+  // Head: face, hair sticking out under the cap, eyes, then the cap and its white front.
+  part('cylinder', 0, 1.4, 0, 0.12, 0.1, 0.12, C.skin);
+  part('ball', 0, 1.62, -0.06, 0.36, 0.32, 0.32, C.hair);
+  part('ball', 0, 1.6, 0.0, 0.32, 0.34, 0.3, C.skin);
+  for (const side of [-1, 1]) {
+    part('cone', 0.16 * side, 1.5, -0.04, 0.1, 0.18, 0.1, C.hair, { z: 0.6 * side });
+    part('box', 0.065 * side, 1.62, 0.146, 0.045, 0.06, 0.02, C.black);
+  }
+  part('ball', 0, 1.74, -0.01, 0.36, 0.2, 0.35, C.cap);
+  part('box', 0, 1.7, 0.12, 0.2, 0.12, 0.05, C.white, { x: -0.4 });
+  part('box', 0, 1.67, 0.21, 0.28, 0.03, 0.18, C.cap, { x: 0.12 });
+}
+
+function charmander(at: Scaled, s: number): void {
+  const { part, bone } = at(s);
+  for (const side of [-1, 1]) {
+    part('cylinder', 0.17 * side, 0, 0.02, 0.2, 0.26, 0.22, C.charmander);
+    part('ball', 0.17 * side, 0.05, 0.1, 0.2, 0.1, 0.26, C.charmander);
+    bone([0.24 * side, 0.66, 0.04], [0.38 * side, 0.52, 0.22], 0.1, C.charmander);
+    part('ball', 0.12 * side, 1.05, 0.25, 0.09, 0.13, 0.06, C.charEye);
+  }
+  part('ball', 0, 0.48, 0, 0.56, 0.62, 0.5, C.charmander);
+  part('ball', 0, 0.46, 0.1, 0.4, 0.48, 0.34, C.cream);
+  part('ball', 0, 0.98, 0.04, 0.54, 0.5, 0.5, C.charmander);
+  part('ball', 0, 0.92, 0.22, 0.34, 0.24, 0.24, C.charmander);
+  // Tail curving up behind, a flame at its tip.
+  bone([0, 0.25, -0.18], [0, 0.3, -0.56], 0.15, C.charmander);
+  bone([0, 0.3, -0.56], [0, 0.56, -0.76], 0.11, C.charmander);
+  part('glowCone', 0, 0.56, -0.78, 0.2, 0.42, 0.2, C.flame);
+  part('glowCone', 0, 0.56, -0.72, 0.12, 0.28, 0.12, C.flameCore);
+}
+
+function squirtle(at: Scaled, s: number): void {
+  const { part, bone } = at(s);
+  for (const side of [-1, 1]) {
+    part('cylinder', 0.16 * side, 0, 0.02, 0.2, 0.26, 0.22, C.squirtle);
+    part('ball', 0.16 * side, 0.05, 0.1, 0.2, 0.1, 0.24, C.squirtle);
+    bone([0.24 * side, 0.66, 0.04], [0.4 * side, 0.5, 0.16], 0.11, C.squirtle);
+    part('ball', 0.12 * side, 1.04, 0.24, 0.09, 0.13, 0.06, C.squirtleEye);
+  }
+  part('ball', 0, 0.48, -0.1, 0.62, 0.68, 0.48, C.shell);
+  part('ball', 0, 0.48, -0.02, 0.66, 0.72, 0.18, C.rim);
+  part('ball', 0, 0.48, 0.02, 0.5, 0.6, 0.42, C.squirtle);
+  part('ball', 0, 0.45, 0.1, 0.4, 0.5, 0.3, C.rim);
+  part('ball', 0, 0.98, 0.04, 0.54, 0.5, 0.5, C.squirtle);
+  // Curled tail.
+  part('ball', 0, 0.26, -0.4, 0.2, 0.2, 0.2, C.squirtle);
+  part('ball', 0, 0.38, -0.52, 0.18, 0.18, 0.18, C.squirtle);
+  part('ball', 0, 0.5, -0.44, 0.15, 0.15, 0.15, C.squirtle);
+}
+
+function bulbasaur(at: Scaled, s: number): void {
+  const { part } = at(s);
+  for (const side of [-1, 1]) {
+    for (const z of [0.2, -0.3]) part('cylinder', 0.22 * side, 0, z, 0.18, 0.3, 0.18, C.bulbasaur);
+    part('ball', 0.17 * side, 0.7, 0.6, 0.13, 0.13, 0.06, C.eyeRed);
+    part('cone', 0.2 * side, 0.82, 0.3, 0.12, 0.16, 0.12, C.bulbasaur, { z: -0.4 * side });
+  }
+  part('ball', 0, 0.42, -0.05, 0.62, 0.48, 0.74, C.bulbasaur);
+  part('ball', 0, 0.62, 0.38, 0.66, 0.5, 0.5, C.bulbasaur);
+  part('ball', 0.1, 0.86, 0.42, 0.12, 0.04, 0.12, C.spot);
+  part('ball', -0.14, 0.82, 0.32, 0.1, 0.04, 0.1, C.spot);
+  part('ball', 0, 0.78, -0.12, 0.56, 0.52, 0.56, C.bulb);
+  part('cone', 0, 0.94, -0.12, 0.32, 0.34, 0.32, C.bulb);
+  part('cone', 0.12, 0.72, -0.1, 0.36, 0.42, 0.18, C.bulbDark, { z: -0.5 });
+  part('cone', -0.12, 0.72, -0.14, 0.36, 0.42, 0.18, C.bulbDark, { z: 0.5 });
+}
+
+/** A strip of tilled soil with four berry trees, a small white fence behind. Faces +Z. */
+function berryPatch(kit: Kit, rand: () => number): void {
+  kit.part('box', 0, 0, 0, 7.6, 0.28, 2.3, C.soilEdge).part('box', 0, 0, 0, 7.2, 0.32, 1.9, C.soil);
+  for (let i = 0; i < 4; i++) {
+    const x = -2.7 + i * 1.8;
+    const berry = BERRIES[Math.floor(rand() * BERRIES.length)]!;
+    kit
+      .part('cylinder', x, 0.3, 0, 0.22, 0.6, 0.22, C.trunk)
+      .part('ball', x, 1.05, 0, 1.15, 0.95, 1.1, C.leaves)
+      .part('ball', x - 0.25, 1.42, 0.05, 0.75, 0.7, 0.75, C.leavesLight)
+      .part('ball', x + 0.28, 1.36, -0.05, 0.7, 0.66, 0.7, C.leavesDark);
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * Math.PI * 1.4 - Math.PI * 0.2;
+      const y = 0.85 + rand() * 0.75;
+      kit.part(
+        'ball',
+        x + Math.cos(a) * 0.5,
+        y,
+        Math.sin(a) * 0.45 + 0.05,
+        0.22,
+        0.24,
+        0.22,
+        berry,
+      );
+    }
+  }
+  // Fence: posts and two rails.
+  for (let i = 0; i <= 6; i++) kit.part('box', -3.9 + i * 1.3, 0, -1.55, 0.14, 1.0, 0.14, C.fence);
+  kit
+    .part('box', 0, 0.45, -1.55, 7.9, 0.1, 0.08, C.fence)
+    .part('box', 0, 0.82, -1.55, 7.9, 0.1, 0.08, C.fence);
+}
+
+/** A round tree like the ones lining the routes. */
+function roundTree(kit: Kit, s: number, rand: () => number): void {
+  const leaves = rand() < 0.5 ? C.leaves : C.leavesDark;
+  kit
+    .part('cylinder', 0, 0, 0, 0.55 * s, 2.2 * s, 0.55 * s, C.trunk)
+    .part('ball', 0, 3.3 * s, 0, 3.2 * s, 2.8 * s, 3.2 * s, leaves)
+    .part('ball', 0, 4.6 * s, 0, 2.2 * s, 2 * s, 2.2 * s, leaves);
+}
+
+/** Walls, door, windows and signs of the Pokémon Center (its roof is the landmark). Faces +Z. */
+function pokemonCenter(kit: Kit, quads: Quads): void {
+  kit
+    .part('box', 0, 0, 0, 18, 6.6, 10, C.wall)
+    .part('box', 0, 0, 0, 18.2, 0.9, 10.2, C.wallBase)
+    .part('box', 0, 5.6, 0, 18.15, 0.45, 10.15, C.stripe)
+    // Sliding door, its frame and canopy.
+    .part('box', 0, 0, 5.0, 5, 3.8, 0.2, C.frame)
+    .part('box', 0, 0, 5.08, 4.3, 3.3, 0.1, C.glass)
+    .part('box', 0, 0, 5.12, 0.1, 3.3, 0.08, C.frame);
+  // Windows, two storeys.
+  for (const x of [-7.2, -4.6, 4.6, 7.2]) {
+    for (const y of [1.4, 3.9]) {
+      kit.part('box', x, y, 5.0, 1.9, 1.5, 0.12, C.frame);
+      kit.part('box', x, y + 0.1, 5.05, 1.7, 1.3, 0.1, C.glass);
+    }
+  }
+  // A Poké Ball board standing on the eave, and the Center's name above the door.
+  kit.part('box', 0, 6.95, 4.3, 4.2, 4.2, 0.4, C.wall);
+  quads.add(kit.matrix, POKE_BALL, 0, 9.05, 4.52, 3.8, 3.8);
+  quads.add(kit.matrix, NAME, 0, 4.85, 5.08, 8.4, 1.05);
+}
+
+/** The landmark: the Center's red hip roof and door canopy, in the accent colour. */
+function centerRoof(ctx: DecorContext, [x, y, z]: V3, rotY: number): Mesh {
+  const m = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) =>
+    new Matrix4().compose(new Vector3(px, py, pz), new Quaternion(), new Vector3(sx, sy, sz));
+  const geometry = mergeParts([
+    { primitive: 'box', matrix: m(0, 6.55, 0, 19.4, 0.45, 11.4) },
+    { primitive: 'pyramid', matrix: m(0, 7.0, 0, 19, 3.2, 10.8) },
+    { primitive: 'box', matrix: m(0, 3.8, 5.6, 6, 0.35, 1.6) },
+  ]);
+  const mesh = new Mesh(geometry, accentMaterial(ctx, 0.35));
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sign atlas: a Poké Ball, the Center's name and the game's slot-machine logo.
+
+const ATLAS_W = 512;
+const ATLAS_H = 512;
+const cell = (x: number, y: number, w: number, h: number): AtlasCell => ({
+  u0: x / ATLAS_W,
+  u1: (x + w) / ATLAS_W,
+  v0: 1 - (y + h) / ATLAS_H,
+  v1: 1 - y / ATLAS_H,
+});
+const POKE_BALL = cell(0, 0, 256, 256);
+const NAME = cell(0, 256, 512, 64);
+const SIGN = cell(0, 320, 512, 192);
+
+let atlas: CanvasTexture | null = null;
+
+function signAtlas(): CanvasTexture {
+  if (atlas) return atlas;
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
+  const g = canvas.getContext('2d')!;
+  const font = (px: number) =>
+    `900 ${px}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+
+  // Poké Ball on a white board.
+  g.fillStyle = C.wall;
+  g.fillRect(0, 0, 256, 256);
+  g.lineWidth = 14;
+  g.strokeStyle = C.black;
+  g.fillStyle = C.cap;
+  g.beginPath();
+  g.arc(128, 128, 104, Math.PI, 0);
+  g.fill();
+  g.fillStyle = C.white;
+  g.beginPath();
+  g.arc(128, 128, 104, 0, Math.PI);
+  g.fill();
+  g.beginPath();
+  g.arc(128, 128, 104, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = C.black;
+  g.fillRect(24, 120, 208, 16);
+  g.beginPath();
+  g.arc(128, 128, 34, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = C.white;
+  g.beginPath();
+  g.arc(128, 128, 20, 0, Math.PI * 2);
+  g.fill();
+
+  // The Center's name, white on red.
+  g.fillStyle = C.stripe;
+  g.fillRect(0, 256, 512, 64);
+  g.fillStyle = C.white;
+  g.font = font(40);
+  g.fillText('POKéMON CENTER', 256, 290);
+
+  // The Pokésino logo: yellow letters on red tiles, in a dark frame lit by marquee bulbs.
+  g.fillStyle = '#1c1430';
+  g.fillRect(0, 320, 512, 192);
+  g.strokeStyle = '#ffb230';
+  g.lineWidth = 8;
+  g.strokeRect(10, 330, 492, 172);
+  g.fillStyle = '#ffd84a';
+  for (let x = 24; x < 500; x += 22) {
+    g.fillRect(x, 340, 8, 8);
+    g.fillRect(x, 484, 8, 8);
+  }
+  const letters = [...'POKéSINO'];
+  const tile = 54;
+  const gap = 4;
+  const left = 256 - (letters.length * (tile + gap) - gap) / 2;
+  g.font = font(40);
+  letters.forEach((letter, i) => {
+    const x = left + i * (tile + gap);
+    g.fillStyle = '#e23b45';
+    g.fillRect(x, 380, tile, 72);
+    g.fillStyle = '#ffd84a';
+    g.fillText(letter === 'é' ? 'É' : letter, x + tile / 2, 418);
+  });
+
+  atlas = new CanvasTexture(canvas);
+  atlas.colorSpace = SRGBColorSpace;
+  atlas.anisotropy = 4;
+  return atlas;
+}

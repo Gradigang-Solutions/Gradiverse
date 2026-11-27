@@ -31,23 +31,23 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field          | Rule                                                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | kebab-case, **equals the file name**                                                                                              |
-| `name`         | ≤ 40 chars, the product's display name                                                                                            |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                    |
-| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                    |
-| `url`          | public https deployment                                                                                                           |
-| `repo`         | optional, public repos only                                                                                                       |
-| `status`       | `live` · `beta` · `archived`                                                                                                      |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                              |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                   |
-| `tags`         | 0–6 lowercase topic tags                                                                                                          |
-| `featured`     | `true` only for the few flagship projects                                                                                         |
-| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                     |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                  |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                      |
-| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`) |
+| Field          | Rule                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | kebab-case, **equals the file name**                                                                                                           |
+| `name`         | ≤ 40 chars, the product's display name                                                                                                         |
+| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                 |
+| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                 |
+| `url`          | public https deployment                                                                                                                        |
+| `repo`         | optional, public repos only                                                                                                                    |
+| `status`       | `live` · `beta` · `archived`                                                                                                                   |
+| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                           |
+| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                |
+| `tags`         | 0–6 lowercase topic tags                                                                                                                       |
+| `featured`     | `true` only for the few flagship projects                                                                                                      |
+| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                  |
+| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                               |
+| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                   |
+| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`) |
 
 Template:
 
@@ -113,11 +113,12 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
 Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`, exported as a
 `DecorBuilder`, registered in `src/scene/decors/index.ts` and added to the `scene.decor` enum in
 `src/data/schema.ts`. Reference implementations: `kanjiHarbor.ts` (natural shores, a lit dusk
-scene) and `meloCity.ts` (a night scene made of neon). Tools in `decors/kit.ts`:
+scene), `meloCity.ts` (a night scene made of neon) and `pokeCamp.ts` (a daylight scene
+whose characters stand right under the front card). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
   `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
-  `glowCylinder` for lanterns, neon strips, lit windows…). `at()` sets an object frame,
+  `glowCylinder`, `glowCone` for lanterns, neon strips, lit windows, flames…). `at()` sets an object frame,
   `part()` adds a primitive in it. One `InstancedMesh` per primitive for the whole slice, so
   hundreds of objects cost ~10 draw calls. `frame()` lays out a group of objects in one local
   frame; `limb()` stretches a box between two points (arms, oars, ropes).
@@ -138,7 +139,11 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   the landmark and the background read through the card. Put bulky foreground props (stalls,
   groves) towards the sides, at a modest size, and use them to frame the view.
 - Tall things near the slice edges spill into the neighbours' view: keep them short there.
-- Stylised people/animals read better ~1.15–1.5× life size.
+- Stylised people/animals read better ~1.15–1.5× life size (small creatures much more:
+  Pokésino's starters are ~1.5 m tall).
+- The ground **just under the front card (r ≈ 17–23)** is the best-seen spot of the slice: a
+  scene meant to read through the card (Pokésino's campfire) goes there, below the card's
+  bottom edge.
 - Layer it, and keep it airy: a composed foreground (r 16–30, the most visible part — put the
   detail there), a middle ground with the landmark (r 35–60), then let the view breathe. An
   open view (sea, plain) to the slice's edge beats a cluttered far shore, and costs less.
