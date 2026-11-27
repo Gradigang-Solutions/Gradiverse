@@ -1,0 +1,19 @@
+{
+  "id": "twitch-party",
+  "name": "Twitch Party",
+  "tagline": "Party games a streamer's whole chat plays live: quizzes, guess the price, Connect Four…",
+  "description": "Twitch Party turns a live stream into a game show: the streamer launches a mini-game on stream and the viewers play by typing their answers in the Twitch chat. Over a dozen modes — quizzes, guess the price, Connect Four, a Codenames-like team game, flags, Pokémon guessing, word and drawing games — with leaderboards and questions contributed by the community.",
+  "url": "https://twitch-party.com",
+  "status": "live",
+  "kind": "game",
+  "stack": ["Next.js", "React", "TypeScript", "Supabase", "Socket.IO", "tmi.js"],
+  "tags": ["twitch", "streaming", "party-game", "quiz", "multiplayer"],
+  "featured": true,
+  "media": {
+    "cover": "projects/twitch-party/cover.webp"
+  },
+  "scene": {
+    "accent": "#a970ff",
+    "decor": "party-screen"
+  }
+}

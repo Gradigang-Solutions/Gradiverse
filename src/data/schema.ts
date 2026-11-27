@@ -51,6 +51,7 @@ export const projectSchema = z.strictObject({
       'melo-city',
       'poke-camp',
       'meta-map',
+      'party-screen',
     ]),
   }),
 });

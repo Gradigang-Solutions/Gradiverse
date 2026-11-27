@@ -31,23 +31,23 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field          | Rule                                                                                                                                                       |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | kebab-case, **equals the file name**                                                                                                                       |
-| `name`         | ≤ 40 chars, the product's display name                                                                                                                     |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                             |
-| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                             |
-| `url`          | public https deployment                                                                                                                                    |
-| `repo`         | optional, public repos only                                                                                                                                |
-| `status`       | `live` · `beta` · `archived`                                                                                                                               |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                       |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                            |
-| `tags`         | 0–6 lowercase topic tags                                                                                                                                   |
-| `featured`     | `true` only for the few flagship projects                                                                                                                  |
-| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                              |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                                           |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                               |
-| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`) |
+| Field          | Rule                                                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | kebab-case, **equals the file name**                                                                                                                                       |
+| `name`         | ≤ 40 chars, the product's display name                                                                                                                                     |
+| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                             |
+| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                             |
+| `url`          | public https deployment                                                                                                                                                    |
+| `repo`         | optional, public repos only                                                                                                                                                |
+| `status`       | `live` · `beta` · `archived`                                                                                                                                               |
+| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                       |
+| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                            |
+| `tags`         | 0–6 lowercase topic tags                                                                                                                                                   |
+| `featured`     | `true` only for the few flagship projects                                                                                                                                  |
+| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                              |
+| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                                                           |
+| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                                               |
+| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`) |
 
 Template:
 
@@ -119,7 +119,9 @@ Every real project gets its own decor builder: `src/scene/decors/<camelName>.ts`
 `src/data/schema.ts`. Reference implementations: `kanjiHarbor.ts` (natural shores, a lit dusk
 scene), `meloCity.ts` (a night scene made of neon), `pokeCamp.ts` (a daylight scene
 whose characters stand right under the front card) and `metaMap.ts` (a flat world map: the
-slice itself is a map projection, see below). Tools in `decors/kit.ts`:
+slice itself is a map projection, see below) and `partyScreen.ts` (an abstract product turned
+into a place: a giant unlit screen showing the game, an audience facing it, chat bubbles as
+alpha-tested quads, the site's waves as wavy ground bands). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
   `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
