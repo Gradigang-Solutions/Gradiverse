@@ -30,6 +30,11 @@ export const projectSchema = z.strictObject({
         .string()
         .regex(/^projects\/[a-z0-9-]+\/.+\.(webp|avif)$/)
         .optional(),
+      /** Phone screenshot of the app, 3:4 (768×1024 webp), shown on portrait screens. */
+      coverMobile: z
+        .string()
+        .regex(/^projects\/[a-z0-9-]+\/.+\.(webp|avif)$/)
+        .optional(),
       model: z
         .string()
         .regex(/^projects\/[a-z0-9-]+\/.+\.glb$/)

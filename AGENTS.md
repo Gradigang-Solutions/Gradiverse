@@ -22,6 +22,12 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
 - Cards are **big**: on a laptop only ~3 are on screen — the front one (about half the screen
   width) and the two neighbours cut by the screen edges. The ring radius is derived from the
   screen width (`cardScreenWidth`), not fixed.
+- On **tall screens (phones)** the cards turn into **3:4 posters** (`CardFormat` in `Cards.ts`):
+  a 16:9 card would only fill a fifth of the height and its text would be ~9 px. The poster
+  takes ~78 % of the width (`cardScreenWidthPortrait`), sits a little high so the decor shows
+  below (`cardHeightPortrait`), uses a smaller ring tilt (`tiltDegPortrait`), bigger text and a
+  higher black arc. It shows the phone screenshot (`media.coverMobile`), or a centre crop of
+  `media.cover` when there is none. Rotating the device switches format live.
 - The ring is **tilted** for style: cards enter from the **top-right** of the screen and leave
   through the **bottom-left** (and the opposite way when rotating backwards).
 - Interaction: **grab and drag** (mouse/touch) along that tilted direction, with an ultra-smooth

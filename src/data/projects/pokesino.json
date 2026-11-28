@@ -10,7 +10,8 @@
   "tags": ["pokemon", "quiz", "multiplayer", "fan-game"],
   "featured": true,
   "media": {
-    "cover": "projects/pokesino/cover.webp"
+    "cover": "projects/pokesino/cover.webp",
+    "coverMobile": "projects/pokesino/cover-mobile.webp"
   },
   "scene": {
     "accent": "#f24b3f",

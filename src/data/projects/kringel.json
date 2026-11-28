@@ -11,7 +11,8 @@
   "tags": ["music", "live-coding", "daw", "learning"],
   "featured": true,
   "media": {
-    "cover": "projects/kringel/cover.webp"
+    "cover": "projects/kringel/cover.webp",
+    "coverMobile": "projects/kringel/cover-mobile.webp"
   },
   "scene": {
     "accent": "#f7a440",

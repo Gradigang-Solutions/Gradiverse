@@ -14,7 +14,7 @@ import {
 } from 'three';
 import type { Project } from '../data/schema.ts';
 import { Carousel } from './Carousel.ts';
-import { CARD_WIDTH, Cards } from './Cards.ts';
+import { CARD_WIDTH, Cards, cardTextureWidth } from './Cards.ts';
 import { Cursor, type CursorState } from './Cursor.ts';
 import { detectQuality } from './quality.ts';
 import { createClouds, createSky, SKY } from './Sky.ts';
@@ -36,16 +36,20 @@ const tunables = {
   fovDeg: 45,
   /** Share of the screen width taken by the front card (landscape / portrait). */
   cardScreenWidth: 0.52,
-  cardScreenWidthPortrait: 0.84,
+  cardScreenWidthPortrait: 0.78,
   /** Spacing between cards, relative to their width (1 = touching). */
   cardGap: 1.06,
-  /** Vertical offset of the ring, relative to its radius. */
+  /** Vertical offset of the ring, relative to its radius (landscape / portrait). */
   cardHeight: 0,
+  /** Portrait: lift the poster cards so the decor shows below them. */
+  cardHeightPortrait: 0.08,
   /** Resting fold of the cards (0 = flat). */
   cardCurve: 0.04,
   /** How long the disc trails behind the cards (higher = tighter). */
   discFollow: 3,
+  /** Roll of the ring (landscape / portrait: a narrow screen needs less, or the neighbours fly off). */
   tiltDeg: 10,
+  tiltDegPortrait: 5,
 };
 
 const DRAG_THRESHOLD = 6;
@@ -73,6 +77,8 @@ export class Experience {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly quality = detectQuality();
   private pixelRatio: number;
+  /** Current roll of the ring, in radians (depends on the screen orientation). */
+  private tilt = 0;
   private pointerDirty = false;
   private drag: { x: number; y: number; moved: boolean; id: number } | null = null;
   private focusedIndex = -1;
@@ -103,11 +109,7 @@ export class Experience {
 
     this.carousel = new Carousel(projects.length);
     this.world = new World(projects, this.quality.density);
-    this.cards = new Cards(
-      projects,
-      this.renderer.capabilities.getMaxAnisotropy(),
-      cardTextureWidth(this.pixelRatio),
-    );
+    this.cards = new Cards(projects, this.renderer.capabilities.getMaxAnisotropy());
     this.camera.add(this.cards.group);
     this.scene.add(this.world.group, this.camera, this.sky, this.clouds);
     this.cursor = new Cursor(document.body);
@@ -135,9 +137,11 @@ export class Experience {
         folder.add(tunables, 'cardScreenWidthPortrait', 0.3, 1, 0.01);
         folder.add(tunables, 'cardGap', 0.9, 1.6, 0.01);
         folder.add(tunables, 'cardHeight', -0.5, 0.5, 0.01);
+        folder.add(tunables, 'cardHeightPortrait', -0.5, 0.5, 0.01);
         folder.add(tunables, 'cardCurve', -0.2, 0.2, 0.005);
         folder.add(tunables, 'discFollow', 0.5, 20, 0.1);
         folder.add(tunables, 'tiltDeg', -30, 30, 0.5);
+        folder.add(tunables, 'tiltDegPortrait', -30, 30, 0.5);
         folder.onChange(() => this.applyLayout());
         folder.add({ quality: this.quality.tier }, 'quality').disable();
         // `H` hides the cards, to inspect the decor without them.
@@ -199,12 +203,16 @@ export class Experience {
     // laptop shows ~3 cards (the two outer ones cut by the edges), whatever the resolution.
     const share = portrait ? tunables.cardScreenWidthPortrait : tunables.cardScreenWidth;
     const radius = CARD_WIDTH / (2 * share * Math.tan(this.halfHorizontalFov));
+    // Tall screens get portrait "posters": a 16:9 card would only fill a fifth of the height.
+    const screenWidth = this.canvas.clientWidth * this.renderer.getPixelRatio() * share;
+    this.cards.setFormat(portrait ? 'portrait' : 'landscape', cardTextureWidth(screenWidth));
+    this.tilt = MathUtils.degToRad(portrait ? tunables.tiltDegPortrait : tunables.tiltDeg);
     this.cards.setLayout({
       radius,
       gap: tunables.cardGap,
-      height: tunables.cardHeight * radius,
+      height: (portrait ? tunables.cardHeightPortrait : tunables.cardHeight) * radius,
       curve: tunables.cardCurve,
-      tilt: MathUtils.degToRad(tunables.tiltDeg),
+      tilt: this.tilt,
     });
   }
 
@@ -239,8 +247,7 @@ export class Experience {
     drag.x = event.clientX;
     drag.y = event.clientY;
     // Project the motion on the tilted ring direction (screen y points down).
-    const tilt = MathUtils.degToRad(tunables.tiltDeg);
-    const along = dx * Math.cos(tilt) - dy * Math.sin(tilt);
+    const along = dx * Math.cos(this.tilt) - dy * Math.sin(this.tilt);
     const pixelsPerCard = Math.max(220, this.canvas.clientWidth * 0.28);
     this.carousel.drag(-along / pixelsPerCard, event.timeStamp);
   };
@@ -363,7 +370,7 @@ export class Experience {
         frame = this.frame;
       }
     } else if (this.hoveredIndex >= 0) state = 'side';
-    this.cursor.update(delta, state, frame, MathUtils.degToRad(tunables.tiltDeg), animate);
+    this.cursor.update(delta, state, frame, this.tilt, animate);
   }
 
   /** Lowers the pixel ratio step by step if the average frame stays slow. */
@@ -380,17 +387,6 @@ export class Experience {
       this.resize();
     }
   }
-}
-
-/**
- * Width of the card textures: the front card's width on screen in device pixels (hover makes it
- * ~8 % bigger), rounded up to a 512 px step, between 1024 and 2048. Computed once at start-up.
- */
-function cardTextureWidth(pixelRatio: number): number {
-  const portrait = window.innerHeight > window.innerWidth;
-  const share = portrait ? tunables.cardScreenWidthPortrait : tunables.cardScreenWidth;
-  const needed = window.innerWidth * pixelRatio * share * 1.1;
-  return MathUtils.clamp(Math.ceil(needed / 512) * 512, 1024, 2048);
 }
 
 function isTyping(event: KeyboardEvent): boolean {

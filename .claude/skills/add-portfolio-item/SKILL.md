@@ -31,23 +31,24 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field          | Rule                                                                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`           | kebab-case, **equals the file name**                                                                                                                                                       |
-| `name`         | ≤ 40 chars, the product's display name                                                                                                                                                     |
-| `tagline`      | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                             |
-| `description`  | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                             |
-| `url`          | public https deployment                                                                                                                                                                    |
-| `repo`         | optional, public repos only                                                                                                                                                                |
-| `status`       | `live` · `beta` · `archived`                                                                                                                                                               |
-| `kind`         | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                       |
-| `stack`        | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                            |
-| `tags`         | 0–6 lowercase topic tags                                                                                                                                                                   |
-| `featured`     | `true` only for the few flagship projects                                                                                                                                                  |
-| `media.cover`  | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                              |
-| `media.model`  | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                           |
-| `scene.accent` | `#rrggbb`, the project's signature color (see art direction)                                                                                                                               |
-| `scene.decor`  | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`) |
+| Field               | Rule                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                | kebab-case, **equals the file name**                                                                                                                                                       |
+| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                     |
+| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                             |
+| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                             |
+| `url`               | public https deployment                                                                                                                                                                    |
+| `repo`              | optional, public repos only                                                                                                                                                                |
+| `status`            | `live` · `beta` · `archived`                                                                                                                                                               |
+| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                       |
+| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                            |
+| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                   |
+| `featured`          | `true` only for the few flagship projects                                                                                                                                                  |
+| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                              |
+| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                           |
+| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                           |
+| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                               |
+| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`) |
 
 Template:
 
@@ -93,6 +94,13 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   map). When the shot needs a scroll, a pan or a click first, run Chrome with
   `--remote-debugging-port` and drive it over the DevTools protocol (Node's global `WebSocket`:
   `Emulation.setDeviceMetricsOverride`, `Input.dispatchMouseEvent`, `Page.captureScreenshot`).
+- **Phone screenshot** (`media.coverMobile`, optional but recommended): phones show 3:4 poster
+  cards. Shoot the live site at **390×520 CSS px, scale 2, `mobile: true`** with an iPhone user
+  agent, then `magick out.png -resize 768x1024 -quality 80 public/projects/<id>/cover-mobile.webp`.
+  `--window-size` cannot do it (headless Chrome will not go below ~500 px wide and crops the
+  page): use `--remote-debugging-port` and `Emulation.setDeviceMetricsOverride` +
+  `Emulation.setUserAgentOverride` before `Page.navigate`. Skip it when the phone view is a
+  sign-in wall, a loader or a "desktop only" notice: the card then crops `media.cover`.
 - **Decor slice**: each project owns one fixed-size slice of the world disc under the cards,
   seen from ~10 m high with a clear blue sky behind. The decor illustrates the project's theme
   (e.g. a Hong-Kong-like city for a Chinese course, an Edo harbour for a Japanese one).
@@ -200,7 +208,7 @@ Check each item before adding 3D assets:
   (KTX2/`--texture-compress ktx2` once the KTX2 loader is wired in).
   Budget: **≤ 300 KB per model, ≤ 20k triangles**, ≤ 2 materials, 1 mesh when possible.
 - **Textures**: power-of-two sizes, **≤ 1024 px** (512 px is usually enough at portfolio scale), WebP/KTX2.
-- **Covers**: WebP, 1600×900, ≤ 150 KB (loaded after the first paint; the placeholder art shows meanwhile).
+- **Covers**: WebP, 1600×900 (phone: 768×1024, ≤ 80 KB), ≤ 150 KB (loaded after the first paint; the placeholder art shows meanwhile).
 - **Draw calls**: share geometries and materials between projects; prefer `InstancedMesh` for
   repeated objects; merge static meshes. Watch `renderer.info` in the dev debug panel.
 - **Loading**: models load lazily (on focus/approach), never block the first paint. The DOM list
