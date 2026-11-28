@@ -348,6 +348,9 @@ function gridTexture(): CanvasTexture {
 // ---------------------------------------------------------------------------------------------
 // Objects. Each one is drawn in the current kit frame: origin on the ground, facing +Z.
 
+/** How far neon trims stand proud of the surface they outline, so the two never z-fight. */
+const NEON_LIP = 0.04;
+
 const dimmed = new Map<string, Color>();
 
 /** A neon colour sunk into the night, for lit windows. */
@@ -374,9 +377,12 @@ function tower(
   const body = rand() < 0.5 ? C.tower : C.towerDark;
   const windows = dim(neon);
   kit.part('box', 0, 0, 0, w, h, d, body);
-  for (const x of [-w / 2, w / 2]) kit.part('glowBox', x, 0, d / 2, 0.16, h, 0.16, neon);
-  kit.part('glowBox', 0, h - 0.2, d / 2, w + 0.02, 0.2, 0.14, neon);
-  for (const x of [-w / 2, w / 2]) kit.part('glowBox', x, h - 0.2, 0, 0.14, 0.2, d, neon);
+  // The neon edges rise a lip above the roof: flush with it, they would z-fight with it.
+  const top = h + NEON_LIP;
+  for (const x of [-w / 2, w / 2]) kit.part('glowBox', x, 0, d / 2, 0.16, top, 0.16, neon);
+  kit.part('glowBox', 0, h - 0.2, d / 2, w + 0.02, 0.2 + NEON_LIP, 0.14, neon);
+  for (const x of [-w / 2, w / 2])
+    kit.part('glowBox', x, h - 0.2, 0, 0.14, 0.2 + NEON_LIP, d + 0.02, neon);
 
   if (style === 'bands') {
     for (let y = 2.2; y < h - 1.6; y += 2.6) {
@@ -421,7 +427,8 @@ function spire(kit: Kit): void {
   const radius = 3.2;
   kit
     .part('cylinder', 0, 0, 0, 8, base, 8, C.towerDark)
-    .part('glowCylinder', 0, base - 0.3, 0, 8.1, 0.3, 8.1, C.violet)
+    // Just under the drum's top, so the two discs do not z-fight.
+    .part('glowCylinder', 0, base - 0.32, 0, 8.1, 0.3, 8.1, C.violet)
     .part('cone', 0, base, 0, radius * 2, height, radius * 2, C.tower)
     .part('cylinder', 0, base + height - 2, 0, 0.3, 11, 0.3, C.line)
     .part('glow', 0, base + height + 9, 0, 0.6, 0.6, 0.6, C.red);
@@ -473,7 +480,7 @@ function djBooth(kit: Kit, signs: Quads): void {
   const top = 1.15;
   kit
     .part('box', 0, 0, 0, 4.4, top, 1.6, C.towerLight)
-    .part('glowBox', 0, top - 0.16, 0.8, 4.4, 0.1, 0.04, C.lemon)
+    .part('glowBox', 0, top - 0.16, 0.8, 4.42, 0.1, 0.04, C.lemon)
     .part('glowBox', 0.15, -0.02, 0.85, 4.4, 0.12, 0.04, C.violet);
   signs.add(kit.matrix, RADIO, 0, 0.55, 0.82, 3.4, 0.68);
   for (const x of [-1.35, 1.35]) {
@@ -539,7 +546,8 @@ function kask(kit: Kit, x: number, y0: number, z: number, size: number): void {
   for (const side of [-1, 1]) {
     kit
       .part('box', x + side * 39 * u, Y(86), z, 18 * u, 38 * u, 30 * u, C.lemon)
-      .part('box', x + side * 32 * u, Y(86), z, 4 * u, 38 * u, 31 * u, C.ink);
+      // The ink ring is a touch shorter than the cup, so their tops are not coplanar.
+      .part('box', x + side * 32 * u, Y(85), z, 4 * u, 36 * u, 31 * u, C.ink);
     // Slanted eyes.
     kit.part('box', x + side * 11 * u, Y(68), front, 8 * u, 10 * u, 0.04, C.ink, { z: -0.2 });
   }
