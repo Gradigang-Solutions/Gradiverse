@@ -6,6 +6,8 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   Vector2,
+  Vector3,
+  type Camera,
   type Object3D,
 } from 'three';
 import type { Project } from '../data/schema.ts';
@@ -95,6 +97,8 @@ const fragmentShader = /* glsl */ `
 `;
 
 type CardMesh = Mesh<PlaneGeometry, ShaderMaterial>;
+
+const corner = new Vector3();
 
 /**
  * The ring of project cards. Lives in camera space (the group is parented to the camera), so it
@@ -232,6 +236,37 @@ export class Cards {
       // The glass reflections slide with the card's angle on the ring and its hover tilt.
       uniforms.uGlare!.value = 0.75 + angle * 0.9 + tilt.x * 4 - tilt.y * 2;
     }
+  }
+
+  /**
+   * Corners of a card on screen (TL, TR, BR, BL, x/y interleaved, CSS pixels), with its fold
+   * and speed shear. Call after the matrices are up to date (after render). False if hidden.
+   */
+  screenCorners(
+    index: number,
+    camera: Camera,
+    width: number,
+    height: number,
+    out: Float32Array,
+  ): boolean {
+    const mesh = this.meshes[index];
+    if (!mesh?.visible) return false;
+    const w = CARD_WIDTH / 2;
+    const h = CARD_HEIGHT / 2;
+    for (let i = 0; i < 4; i++) {
+      const x = i === 0 || i === 3 ? -1 : 1;
+      const y = i < 2 ? 1 : -1;
+      // Same displacement as the vertex shader, at the corners (x² = y² = 1).
+      corner.set(
+        x * w,
+        y * h + this.bend.value * 0.04 * CARD_WIDTH * x,
+        this.curve.value * CARD_WIDTH,
+      );
+      mesh.localToWorld(corner).project(camera);
+      out[i * 2] = (corner.x * 0.5 + 0.5) * width;
+      out[i * 2 + 1] = (0.5 - corner.y * 0.5) * height;
+    }
+    return true;
   }
 
   dispose(): void {

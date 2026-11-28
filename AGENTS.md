@@ -38,6 +38,12 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   No edge glint.
   Cards are opaque; the hovered one grows a touch and turns slightly under the pointer (the side pointed at sinks away, `HOVER_TILT`; off with reduced motion). Clicking it opens the project's
   `url` directly in a new tab (no info panel); clicking a side card rotates to it.
+- **Viewfinder cursor** (`Cursor.ts`, mouse and pen only; touch keeps the native behaviour):
+  four corner brackets around a dot, leaning like the ring. They widen over a side card and
+  tighten while dragging; over the front card they leave the pointer and frame the card itself
+  (its projected corners, following its tilt and motion), with a white ↗ badge on the top-right
+  corner to say the click leaves the page. Each corner is a critically damped spring, so state
+  changes glide (snap with reduced motion).
 
 ### 2. The world disc (background)
 
@@ -83,6 +89,7 @@ src/scene/
   Experience.ts   renderer, camera rig, input (drag / wheel / keys), main loop
   Carousel.ts     rotation model: step-by-step (threshold + rubber-band pull), spring easing, looping
   Cards.ts        card ring (canvas textures: screenshot + arc + text; bend shader), parented to the camera
+  Cursor.ts       viewfinder cursor (SVG overlay, spring-driven corners, frames the front card)
   World.ts        virtual disc: slices placement, visibility culling, lazy build
   decors/         one builder per `scene.decor` value
     kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers
