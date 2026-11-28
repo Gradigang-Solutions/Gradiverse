@@ -8,7 +8,9 @@
  * only pulls the ring a little (with a rubber-band resistance) until the gesture crosses
  * `STEP_THRESHOLD`; then it commits one step and the pull starts again from zero, so a long
  * drag walks card after card. Released below the threshold, the ring springs back, unless the
- * release was a flick.
+ * release was a flick. A flick only counts when the drag has not stepped yet, and further steps
+ * of one drag need both a long extra distance and a short pause, so a quick swipe that crosses
+ * the threshold never turns two cards by accident.
  *
  * `current` follows the goal (`anchor` + pull) with a critically damped spring: it starts
  * gently, never overshoots and lands softly, instead of the jump-start of an exponential ease.
@@ -18,7 +20,9 @@
 /** Drag or scroll distance (in cards) needed to commit a step. */
 const STEP_THRESHOLD = 0.3;
 /** During a long drag, distance (in cards) between two further steps. */
-const STEP_REPEAT = 0.8;
+const STEP_REPEAT = 1.2;
+/** During a long drag, minimum time (ms) between two steps. */
+const STEP_COOLDOWN = 280;
 /** Furthest the ring follows the pull before a step is committed (in cards). */
 const PULL_MAX = 0.16;
 /** Release speed (cards/s) that counts as a flick even below the threshold. */
@@ -48,6 +52,9 @@ export class Carousel {
   private dragging = false;
   private dragVelocity = 0;
   private lastDragTime = 0;
+  /** Steps committed by the current drag, and when the last one was. */
+  private dragSteps = 0;
+  private lastDragStep = -Infinity;
   private wheelLocked = false;
   private lastWheelTime = -Infinity;
   private lastWheelStep = -Infinity;
@@ -77,6 +84,7 @@ export class Carousel {
     this.pull = 0;
     this.slack = 0;
     this.relaxDelay = 0;
+    this.dragSteps = 0;
   }
 
   drag(units: number, now: number): void {
@@ -94,14 +102,24 @@ export class Carousel {
       }
     }
     this.pull += units;
-    if (this.commitPull()) this.slack = Math.sign(units) * (STEP_REPEAT - STEP_THRESHOLD);
+    if (this.dragSteps > 0 && now - this.lastDragStep < STEP_COOLDOWN) {
+      // Too soon after the last step (a fast swipe): hold the pull, do not step again yet.
+      this.pull = clamp(this.pull, -STEP_THRESHOLD * 0.99, STEP_THRESHOLD * 0.99);
+      return;
+    }
+    if (this.commitPull()) {
+      this.slack = Math.sign(units) * (STEP_REPEAT - STEP_THRESHOLD);
+      this.dragSteps++;
+      this.lastDragStep = now;
+    }
   }
 
   endDrag(now: number): void {
     this.dragging = false;
     // The pointer stopped before being released: no flick.
     if (now - this.lastDragTime > 80) this.dragVelocity = 0;
-    if (Math.abs(this.dragVelocity) > FLICK_SPEED) {
+    // The drag already stepped: the release speed is just the end of that motion, not a flick.
+    if (this.dragSteps === 0 && Math.abs(this.dragVelocity) > FLICK_SPEED) {
       const flick = Math.sign(this.dragVelocity) as 1 | -1;
       // A flick commits a step in its direction, unless the pull points the other way.
       if (Math.sign(this.pull) !== -flick) this.move(flick);
