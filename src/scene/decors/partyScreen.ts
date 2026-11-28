@@ -15,6 +15,7 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
   type AtlasCell,
   type DecorContext,
@@ -25,8 +26,10 @@ import {
   mergeParts,
   type PartRotation,
   polar,
+  popCycle,
   type Primitive,
   Quads,
+  Rig,
   SLICE_INNER,
   SLICE_OUTER,
   washiTexture,
@@ -134,6 +137,11 @@ export function partyScreen(ctx: DecorContext): Group {
   const group = new Group();
   const kit = new Kit();
   const quads = new Quads(partyAtlas());
+  /** Moving people: cheerers hop, a few standing ones sway, the picnic waver waves. */
+  const hoppers: Rig[] = [];
+  const swayers: Rig[] = [];
+  const wavers: Rig[] = [];
+  const bubbleRigs: Rig[] = [];
 
   const taken: { x: number; z: number; r: number }[] = [];
   const isFree = (x: number, z: number, r: number) =>
@@ -189,7 +197,8 @@ export function partyScreen(ctx: DecorContext): Group {
     [1.35, -0.55, 'wave', Math.PI + 0.35],
   ] as const) {
     kit.at(...picnic.xyz(x, z, 0.05), picnic.rot + rot);
-    const top = person(kit, look(), pose);
+    const { top, arm } = person(kit, look(), pose);
+    if (arm) wavers.push(arm);
     // The waver says hi in the chat.
     if (pose === 'wave') bubble(...picnic.local(x, z), top, BUBBLES[0]!);
   }
@@ -212,7 +221,10 @@ export function partyScreen(ctx: DecorContext): Group {
         const standing = row >= 3 ? rand() < 0.75 : rand() < 0.12;
         const pose: Pose = standing ? (rand() < 0.4 ? 'cheer' : 'stand') : 'pouf';
         kit.at(px, 0, pz, Math.atan2(screenX - px, screenZ - pz));
-        const top = person(kit, look(), pose);
+        const body = kit.rig();
+        const { top } = kit.into(body, () => person(kit, look(), pose));
+        if (pose === 'cheer') hoppers.push(body);
+        else if (pose === 'stand' && rand() < 0.5) swayers.push(body);
         take(px, pz, 0.8);
         // Not on cheerers: their raised arms would poke through the bubble.
         if (pose !== 'cheer' && bubbles < BUBBLES.length && rand() < 0.2)
@@ -231,7 +243,10 @@ export function partyScreen(ctx: DecorContext): Group {
     const sin = Math.sin(tilt);
     const cx = -(dx * cos - dy * sin);
     const cy = top + 0.2 - (dx * sin + dy * cos);
-    kit.at(x, 0, z, facing(Math.atan2(x, -z)));
+    const rotY = facing(Math.atan2(x, -z));
+    kit.at(x, 0, z, rotY);
+    // It pops out of its tail tip.
+    bubbleRigs.push(Rig.at(x, top + 0.2, z, rotY).attach(quads, quads.size));
     quads.add(kit.matrix, cell, cx, cy, 0, BUBBLE_W, BUBBLE_H, { z: tilt });
   }
 
@@ -329,6 +344,40 @@ export function partyScreen(ctx: DecorContext): Group {
     (flat.material as MeshBasicMaterial).alphaTest = 0.5;
     group.add(flat);
   }
+
+  const offsets = [...hoppers, ...swayers].map(() => ({
+    speed: between(0.85, 1.15),
+    phase: between(0, 6.3),
+  }));
+  const timings = bubbleRigs.map(() => ({
+    shown: between(2.5, 5),
+    hidden: between(1.5, 4.5),
+    phase: between(0, 8),
+  }));
+  animate(group, (time) => {
+    hoppers.forEach((body, i) => {
+      const { speed, phase } = offsets[i]!;
+      // Hops on the beat, with a short pause between bursts of excitement.
+      const burst = Math.max(0, Math.sin(time * 0.6 * speed + phase));
+      body.position.y = 0.5 * burst * Math.abs(Math.sin(time * 5.5 * speed + phase));
+      body.update();
+    });
+    swayers.forEach((body, i) => {
+      const { speed, phase } = offsets[hoppers.length + i]!;
+      body.rotation.z = 0.07 * Math.sin(time * 1.8 * speed + phase);
+      body.update();
+    });
+    for (const arm of wavers) {
+      arm.rotation.z = 0.4 * Math.sin(time * 7);
+      arm.update();
+    }
+    // Chat bubbles come and go, like messages scrolling in the chat.
+    bubbleRigs.forEach((bubble, i) => {
+      const { shown, hidden, phase } = timings[i]!;
+      bubble.scale.setScalar(Math.max(1e-3, popCycle(time, shown, hidden, phase)));
+      bubble.update();
+    });
+  });
   return group;
 }
 
@@ -484,8 +533,11 @@ function stage(kit: Kit): void {
 // ---------------------------------------------------------------------------------------------
 // People
 
-/** A chunky character facing +Z, ~1.3× life size. Returns the height of the top of its head. */
-function person(kit: Kit, look: Look, pose: Pose): number {
+/**
+ * A chunky character facing +Z, ~1.3× life size. Returns the height of the top of its head,
+ * and for the waver the rig of its raised arm (pivoting at the shoulder).
+ */
+function person(kit: Kit, look: Look, pose: Pose): { top: number; arm: Rig | null } {
   const P = (
     primitive: Primitive,
     x: number,
@@ -502,6 +554,7 @@ function person(kit: Kit, look: Look, pose: Pose): number {
 
   const seated = pose === 'pouf' || pose === 'ground';
   let head: number;
+  let arm: Rig | null = null;
   if (seated) {
     const h = pose === 'pouf' ? 0.68 : 0.12;
     if (pose === 'pouf') P('ball', 0, 0.36, 0, 1.25, 0.78, 1.25, look.pouf);
@@ -530,8 +583,14 @@ function person(kit: Kit, look: Look, pose: Pose): number {
       // The waver raises the arm away from its chat bubble (which opens to our right).
       const up = pose === 'cheer' || (pose === 'wave' && side === -1);
       const hand: V3 = up ? [0.55 * side, 2.45, 0.08] : [0.36 * side, 1.0, 0.06];
-      L([0.31 * side, 1.6, 0], hand, 0.17, look.hoodie);
-      P('ball', hand[0], hand[1], hand[2], 0.15, 0.15, 0.15, look.skin);
+      const waving = pose === 'wave' && up;
+      if (waving) arm = kit.rig(0.31 * side * S, 1.6 * S, 0);
+      const draw = () => {
+        L([0.31 * side, 1.6, 0], hand, 0.17, look.hoodie);
+        P('ball', hand[0], hand[1], hand[2], 0.15, 0.15, 0.15, look.skin);
+      };
+      if (arm && waving) kit.into(arm, draw);
+      else draw();
       if (up && pose === 'cheer') {
         P('glowCylinder', hand[0], hand[1] - 0.05, hand[2], 0.08, 0.62, 0.08, C.yellow, {
           z: -0.25 * side,
@@ -562,7 +621,7 @@ function person(kit: Kit, look: Look, pose: Pose): number {
     }
   }
   const hat = { none: 0.3, cap: 0.2, beanie: 0.44, ears: 0.37 }[look.hat];
-  return (head + hat) * S;
+  return { top: (head + hat) * S, arm };
 }
 
 // ---------------------------------------------------------------------------------------------

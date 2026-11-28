@@ -88,6 +88,13 @@ export class Experience {
   private focusedIndex = -1;
   private interacted = false;
   private frameTimes = { sum: 0, count: 0 };
+  /**
+   * The decors' own animations. Turned off for good if frames stay slow once the pixel ratio
+   * cannot go lower: smoothness of the rotation comes first.
+   */
+  private readonly motion = {
+    decors: new URLSearchParams(location.search).get('motion') !== 'off',
+  };
   private debug?: { update(): void };
 
   constructor(
@@ -148,6 +155,7 @@ export class Experience {
         folder.add(tunables, 'tiltDegPortrait', -30, 30, 0.5);
         folder.onChange(() => this.applyLayout());
         folder.add({ quality: this.quality.tier }, 'quality').disable();
+        debug.gui.add(this.motion, 'decors').name('decor animations').listen();
         // `H` hides the cards, to inspect the decor without them.
         const cardsToggle = debug.gui.add(this.cards.group, 'visible').name('cards (H)');
         window.addEventListener('keydown', (event) => {
@@ -342,7 +350,14 @@ export class Experience {
     const halfFov = this.halfHorizontalFov;
     this.cards.update(this.carousel, delta, animate, halfFov);
     // The pitched camera sees a wider ground angle near the bottom corners: add a margin.
-    this.world.update(this.carousel, delta, animate, halfFov + 0.35, tunables.discFollow);
+    this.world.update(
+      this.carousel,
+      delta,
+      animate,
+      halfFov + 0.35,
+      tunables.discFollow,
+      animate && this.motion.decors,
+    );
     this.sky.position.copy(this.camera.position);
     // Far clouds turn a little with the disc (parallax) and drift on their own.
     if (animate) this.cloudDrift += delta * 0.004;
@@ -389,6 +404,11 @@ export class Experience {
     if (average > 1 / 45 && this.pixelRatio > 1) {
       this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
       this.resize();
+    } else if (average > 1 / 27 && this.pixelRatio <= 1 && this.motion.decors) {
+      // Already at the lowest resolution and still below ~27 fps (a steady 30 fps cap, as in
+      // low-power mode, is not lag): drop the decor animations, they freeze in place.
+      this.motion.decors = false;
+      if (import.meta.env.DEV) console.info('[Gradiverse] slow frames: decor animations off');
     }
   }
 }

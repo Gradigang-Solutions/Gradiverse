@@ -1,6 +1,8 @@
 import {
   CanvasTexture,
   Euler,
+  type BufferGeometry,
+  Color,
   Group,
   Matrix4,
   Mesh,
@@ -11,7 +13,9 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
+  bump,
   type AtlasCell,
   type DecorContext,
   facing,
@@ -25,6 +29,8 @@ import {
   Quads,
   SLICE_INNER,
   SLICE_OUTER,
+  Swarm,
+  type Rig,
 } from './kit.ts';
 
 /**
@@ -142,7 +148,7 @@ export function kringelShop(ctx: DecorContext): Group {
   const deck = frame(...polar(LANDMARK_R, 0), facing(0));
   group.add(tapeBody(ctx, deck.xyz(0, 0, 0), deck.rot));
   kit.at(...deck.xyz(0, 0, 0), deck.rot);
-  tapeDetails(kit, quads);
+  const recorder = tapeDetails(kit, quads);
 
   // Speaker stacks on either side of it.
   for (const side of [-1, 1]) {
@@ -173,16 +179,30 @@ export function kringelShop(ctx: DecorContext): Group {
   synth(scaled(1.35));
   placeCorner(-2.7, -0.9, 0.3);
   turntableCabinet(scaled(1.3));
+  // The studio monitors play: music notes fly out of their drivers, at the front of the scene
+  // where the card does not hide them.
+  const emitters: { at: Vector3; out: Vector3 }[] = [];
   for (const side of [-1, 1]) {
     placeCorner(4.35 * side, -1.1, -0.35 * side);
     monitor(scaled(1.35));
+    const out = new Vector3(0, 0, 1).transformDirection(kit.matrix);
+    for (const y of MONITOR_DRIVERS) {
+      emitters.push({ at: new Vector3(0, y * 1.35, 0.4).applyMatrix4(kit.matrix), out });
+    }
   }
+  const notes = new Swarm(noteGeometry(), Math.max(5, Math.round(10 * ctx.density)), true);
+  const inks = [C.cream, C.mustard, C.pink, C.bulb].map((c) => new Color(c));
+  for (let i = 0; i < notes.mesh.count; i++) notes.color(i, inks[i % inks.length]!);
+  group.add(notes.mesh);
   placeCorner(-5.6, -1.9, 0);
   floorLamp(scaled(1.3));
   placeCorner(5.7, -2.0, 0.6);
   pottedPlant(scaled(1.4));
   placeCorner(1.9, 1.5, -0.6);
   cat(scaled(1.5));
+  // Its tail, pivoting where it leaves the body, swishes now and then.
+  const tail = kit.rig(...(CAT_TAIL[0].map((v) => v * 1.5) as [number, number, number]));
+  kit.into(tail, () => catTail(scaled(1.5)));
   // A cable on the rug, from the synth to the right monitor.
   // `limb()` works in the current frame: the corner's, with y up.
   placeCorner(0, 0, 0);
@@ -260,7 +280,73 @@ export function kringelShop(ctx: DecorContext): Group {
   group.add(...kit.build());
   const flat = quads.build();
   if (flat) group.add(flat);
+
+  animate(group, (time) => {
+    // The tape runs: both reels turn clockwise, the emptier one faster.
+    for (const { rig, speed } of recorder.reels) {
+      rig.rotation.z = -time * speed;
+      rig.update();
+    }
+    // VU needles dancing on the beat (≈ 90 bpm).
+    recorder.needles.forEach((needle, i) => {
+      const beat = (time * 1.5 + i * 0.13) % 1;
+      needle.rotation.z = -0.5 * (1 - beat) ** 2 - 0.12 * Math.sin(time * 7.3 + i * 2) - 0.1;
+      needle.update();
+    });
+    // Notes: each one leaves a cone, floats up and away swaying, then shrinks out.
+    const n = notes.mesh.count;
+    for (let i = 0; i < n; i++) {
+      const life = NOTE_LIFE;
+      const age = (time + (i * life) / n) % life;
+      const u = age / life;
+      const { at, out } = emitters[(i * 3) % emitters.length]!;
+      const sway = Math.sin(u * Math.PI * 2.2 + i) * 0.35;
+      const x = at.x + out.x * u * 1.4 + out.z * sway;
+      const z = at.z + out.z * u * 1.4 - out.x * sway;
+      // They stay low, under the front card.
+      const y = at.y + u * 2.4;
+      const size = (0.5 + (i % 3) * 0.1) * Math.min(1, u * 6) * (1 - u ** 3);
+      notes.set(i, x, y, z, size, facing(Math.atan2(x, -z)), 0.35 * Math.sin(time * 2.6 + i));
+    }
+    notes.commit();
+    // The cat, asleep, swishes its tail twice every few seconds.
+    const swish = bump(((time + 1.3) % 6.5) / 1.6);
+    tail.rotation.y = 0.55 * swish * Math.sin(time * 9);
+    // Lifts the curled tip off the rug a little (+Z, the front, tips up).
+    tail.rotation.x = -0.3 * swish;
+    tail.update();
+  });
   return group;
+}
+
+/** Heights of a monitor's woofer and tweeter (unscaled), where the notes come from. */
+const MONITOR_DRIVERS = [0.85, 1.18] as const;
+const NOTE_LIFE = 3;
+/** The cat's tail, from the rump to the tip (unscaled cat frame, head on +X, front +Z). */
+const CAT_TAIL = [
+  [-0.22, 0.08, 0.03],
+  [-0.3, 0.06, 0.16],
+  [-0.16, 0.05, 0.27],
+  [0.06, 0.045, 0.29],
+] as const;
+
+let note: BufferGeometry | null = null;
+
+/** An eighth note, ~1 m tall, facing +Z: head, stem and flag merged. Shared by the slices. */
+function noteGeometry(): BufferGeometry {
+  if (note) return note;
+  const m = (x: number, y: number, sx: number, sy: number, sz: number, rz = 0) =>
+    new Matrix4().compose(
+      new Vector3(x, y, 0),
+      new Quaternion().setFromEuler(new Euler(0, 0, rz)),
+      new Vector3(sx, sy, sz),
+    );
+  note = mergeParts([
+    { primitive: 'ball', matrix: m(0, 0.12, 0.44, 0.32, 0.14, 0.35) },
+    { primitive: 'box', matrix: m(0.19, 0.12, 0.08, 0.95, 0.08) },
+    { primitive: 'box', matrix: m(0.21, 1.02, 0.08, 0.5, 0.08, 2.3) },
+  ]);
+  return note;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -281,8 +367,16 @@ function tapeBody(ctx: DecorContext, [x, y, z]: [number, number, number], rotY: 
   return mesh;
 }
 
-/** Reels, tape, VU meters, buttons, walnut cheeks and stand of the recorder. */
-function tapeDetails(kit: Kit, quads: Quads): void {
+/**
+ * Reels, tape, VU meters, buttons, walnut cheeks and stand of the recorder. Returns the rigs
+ * of the reels (turning on their hub) and of the VU needles.
+ */
+function tapeDetails(
+  kit: Kit,
+  quads: Quads,
+): { reels: { rig: Rig; speed: number }[]; needles: Rig[] } {
+  const reels: { rig: Rig; speed: number }[] = [];
+  const needles: Rig[] = [];
   const front = 1.3;
   // Stand and walnut cheeks.
   for (const x of [-6.6, 6.6]) {
@@ -298,26 +392,32 @@ function tapeDetails(kit: Kit, quads: Quads): void {
     const cx = 3.9 * side;
     const cy = 8.9;
     const pack = side < 0 ? 4.4 : 3.2;
-    kit
-      .part('cylinder', cx, cy, front, 0.5, 0.2, 0.5, C.steel, axis)
-      .part('cylinder', cx, cy, front + 0.05, pack, 0.3, pack, C.tape, axis)
-      .part('cylinder', cx, cy, front + 0.36, 6, 0.1, 6, C.silver, axis);
-    for (let i = 0; i < 3; i++) {
-      const a = Math.PI / 2 + (i * Math.PI * 2) / 3 + (side < 0 ? 0.3 : 0);
-      kit.part(
-        'ball',
-        cx + Math.cos(a) * 1.85,
-        cy + Math.sin(a) * 1.85,
-        front + 0.48,
-        1.5,
-        1.5,
-        0.02,
-        C.tape,
-      );
-    }
-    kit
-      .part('cylinder', cx, cy, front + 0.46, 1.1, 0.2, 1.1, C.silver, axis)
-      .part('cylinder', cx, cy, front + 0.66, 0.4, 0.08, 0.4, C.panel, axis);
+    const reel = kit.rig(cx, cy, front);
+    reels.push({ rig: reel, speed: 2.6 / pack });
+    kit.into(reel, () => {
+      kit
+        .part('cylinder', cx, cy, front, 0.5, 0.2, 0.5, C.steel, axis)
+        .part('cylinder', cx, cy, front + 0.05, pack, 0.3, pack, C.tape, axis)
+        .part('cylinder', cx, cy, front + 0.36, 6, 0.1, 6, C.silver, axis);
+      for (let i = 0; i < 3; i++) {
+        const a = Math.PI / 2 + (i * Math.PI * 2) / 3 + (side < 0 ? 0.3 : 0);
+        kit.part(
+          'ball',
+          cx + Math.cos(a) * 1.85,
+          cy + Math.sin(a) * 1.85,
+          front + 0.48,
+          1.5,
+          1.5,
+          0.02,
+          C.tape,
+        );
+      }
+      kit
+        .part('cylinder', cx, cy, front + 0.46, 1.1, 0.2, 1.1, C.silver, axis)
+        .part('cylinder', cx, cy, front + 0.66, 0.4, 0.08, 0.4, C.panel, axis);
+      // A notch in the hub cap, so the turning shows even where the windows do not.
+      kit.part('box', cx, cy - 0.05, front + 0.72, 0.9, 0.1, 0.04, C.silver);
+    });
     // Guide roller, and the tape from the pack down to it then across the heads.
     kit.part('cylinder', 5.6 * side, 5.5, front, 0.6, 0.55, 0.6, C.silver, axis);
     limb(
@@ -334,8 +434,12 @@ function tapeDetails(kit: Kit, quads: Quads): void {
   for (const side of [-1, 1]) {
     kit
       .part('box', 4.6 * side, 3.0, front, 2.3, 1.7, 0.12, C.panel)
-      .part('glowBox', 4.6 * side, 3.15, front + 0.05, 2.0, 1.35, 0.1, C.vu)
-      .part('box', 4.6 * side + 0.2, 3.25, front + 0.12, 0.06, 1.1, 0.02, C.panel, { z: 0.5 });
+      .part('glowBox', 4.6 * side, 3.15, front + 0.05, 2.0, 1.35, 0.1, C.vu);
+    const needle = kit.rig(4.6 * side + 0.2, 3.25, front + 0.12);
+    kit.into(needle, () =>
+      kit.part('box', 4.6 * side + 0.2, 3.25, front + 0.12, 0.06, 1.1, 0.02, C.panel, { z: 0.5 }),
+    );
+    needles.push(needle);
   }
   for (let i = 0; i < 6; i++) {
     kit.part('box', -2.5 + i, 1.9, front, 0.7, 0.5, 0.35, i === 5 ? C.red : C.cream);
@@ -343,6 +447,7 @@ function tapeDetails(kit: Kit, quads: Quads): void {
   kit.part('glow', 2.5, 2.75, front + 0.2, 0.22, 0.22, 0.1, C.led);
   // The name plate on the head cover.
   quads.add(kit.matrix, NAME, 0, 4.42, front + 1.02, 3.9, 0.98);
+  return { reels, needles };
 }
 
 /** Two big cabinets, one on the other, with silver cones. Faces +Z. */
@@ -503,7 +608,34 @@ function cat(part: Part): void {
   part('ball', 0.22, 0.14, 0.12, 0.2, 0.17, 0.19, C.cat);
   part('cone', 0.26, 0.2, 0.08, 0.06, 0.09, 0.05, C.catDark, { z: -0.3 });
   part('cone', 0.2, 0.21, 0.16, 0.06, 0.09, 0.05, C.catDark, { x: 0.3 });
-  part('ball', -0.04, 0.06, 0.2, 0.42, 0.08, 0.09, C.catDark, { y: 0.35 });
+}
+
+/**
+ * The cat's tail: it leaves the rump (the head is on +X) and curls around the front of the
+ * body towards the nose, as cats sleep. Rounded segments through `CAT_TAIL`.
+ */
+function catTail(part: Part): void {
+  for (let i = 1; i < CAT_TAIL.length; i++) {
+    const a = CAT_TAIL[i - 1]!;
+    const b = CAT_TAIL[i]!;
+    const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const length = direction.length();
+    const euler = EULER.setFromQuaternion(
+      new Quaternion().setFromUnitVectors(UP, direction.normalize()),
+    );
+    const thickness = 0.085 - i * 0.008;
+    part(
+      'ball',
+      (a[0] + b[0]) / 2,
+      (a[1] + b[1]) / 2,
+      (a[2] + b[2]) / 2,
+      thickness,
+      length + thickness,
+      thickness,
+      C.catDark,
+      { x: euler.x, y: euler.y, z: euler.z },
+    );
+  }
 }
 
 /** An A-frame chalkboard with the shop's beat written in Strudel. Faces +Z. */

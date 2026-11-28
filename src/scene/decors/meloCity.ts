@@ -2,6 +2,7 @@ import {
   CanvasTexture,
   Color,
   Group,
+  InstancedMesh,
   type Material,
   Matrix4,
   Mesh,
@@ -14,18 +15,21 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
+  bump,
   type AtlasCell,
   type DecorContext,
   facing,
   frame,
   Kit,
   limb,
-  mergeParts,
   polar,
   Quads,
   SLICE_INNER,
   SLICE_OUTER,
+  type Rig,
+  unitBox,
 } from './kit.ts';
 
 /**
@@ -97,6 +101,8 @@ export function meloCity(ctx: DecorContext): Group {
   const group = new Group();
   const kit = new Kit();
   const signs = new Quads(signAtlas());
+  /** Neon trims of every tower, pulsing in the tick. */
+  const neons: Rig[] = [];
 
   group.add(ground(ctx), rim(ctx));
 
@@ -154,9 +160,11 @@ export function meloCity(ctx: DecorContext): Group {
   kit
     .part('box', 0, 0, 0, 23, 0.9, 8, C.towerDark)
     .part('glowBox', 0, 0.8, 4, 23, 0.12, 0.12, C.cyan)
-    .part('box', 0, 0, 4.6, 10, 0.45, 1.2, C.towerDark)
-    .part('glowCylinder', 0, 0.9, -2.2, 0.7, 160, 0.7, C.beam);
-  group.add(equalizer(ctx, -2, 0.9, -DAIS_Z));
+    .part('box', 0, 0, 4.6, 10, 0.45, 1.2, C.towerDark);
+  const beam = kit.rig();
+  kit.into(beam, () => kit.part('glowCylinder', 0, 0.9, -2.2, 0.7, 160, 0.7, C.beam));
+  const eq = equalizer(ctx, -2, 0.9, -DAIS_Z);
+  group.add(eq.mesh);
   take(0, -DAIS_Z, 12);
 
   // ---- Towers lining the avenue -------------------------------------------------------------
@@ -164,7 +172,7 @@ export function meloCity(ctx: DecorContext): Group {
   CORRIDOR.forEach(([side, z, w, h, d, neon, style], i) => {
     const x = side * (SIDEWALK + w / 2);
     kit.at(x, 0, -z);
-    tower(kit, w, h, d, neon, style, rand);
+    neons.push(tower(kit, w, h, d, neon, style, rand));
     take(x, -z, Math.max(w, d) * 0.62);
     // The tallest block on the right carries a vertical sign, hung from its avenue-side corner.
     if (i === 4) {
@@ -192,7 +200,7 @@ export function meloCity(ctx: DecorContext): Group {
   outer.forEach(([t, r, w, h, d, neon, style, turn], i) => {
     const [x, z] = polar(r, A(t));
     kit.at(x, 0, z, facing(A(t)) + turn);
-    tower(kit, w, h, d, neon, style, rand);
+    neons.push(tower(kit, w, h, d, neon, style, rand));
     take(x, z, Math.max(w, d) * 0.62);
     if (i === 0) {
       // Edgerunners-style billboard, framed, with a violet shadow offset like the site's cards.
@@ -210,7 +218,7 @@ export function meloCity(ctx: DecorContext): Group {
   for (const t of [-0.84, 0.86]) {
     const [x, z] = polar(29, A(t));
     kit.at(x, 0, z, facing(A(t)) - 0.3 * Math.sign(t));
-    tower(kit, 5, 4.5, 5, C.lemon, 'frame', rand);
+    neons.push(tower(kit, 5, 4.5, 5, C.lemon, 'frame', rand));
     take(x, z, 3.4);
   }
 
@@ -237,11 +245,12 @@ export function meloCity(ctx: DecorContext): Group {
   // The card ring is tilted (its right side rides higher), so the booth goes on the right,
   // where Kask stays in view under the front card.
 
+  let mascot: ReturnType<typeof djBooth>;
   {
     const angle = A(0.52);
     const booth = frame(...polar(19, angle), facing(angle) - 0.5);
     kit.at(...booth.xyz(0, 0, 0), booth.rot);
-    djBooth(kit, signs);
+    mascot = djBooth(kit, signs);
     take(...booth.local(0, -0.3), 4.6);
     for (const [x, z, hoodie, skin] of [
       [-1.2, 3.4, C.cyan, C.skin],
@@ -279,7 +288,8 @@ export function meloCity(ctx: DecorContext): Group {
     const h = between(5, 6 + 12 * (1 - (Math.abs(t) - 0.45) / 0.45));
     const style: Style = rand() < 0.5 ? 'bands' : 'columns';
     kit.at(x, 0, z, facing(A(t)) + between(-0.2, 0.2));
-    tower(kit, w, h, between(4.5, 7), NEONS[Math.floor(rand() * NEONS.length)]!, style, rand);
+    const neon = NEONS[Math.floor(rand() * NEONS.length)]!;
+    neons.push(tower(kit, w, h, between(4.5, 7), neon, style, rand));
     take(x, z, w * 0.65);
     placed++;
   }
@@ -287,7 +297,41 @@ export function meloCity(ctx: DecorContext): Group {
   group.add(...kit.build());
   const lit = signs.build(true);
   if (lit) group.add(lit);
+
+  // Each tower breathes on its own slow beat; one in four is a faulty tube that stutters now
+  // and then. The beam pulses on the kick (≈ 120 bpm), as does the equalizer.
+  const beats = neons.map(() => ({ speed: between(0.6, 1.4), phase: between(0, 6.3) }));
+  animate(group, (time, dt) => {
+    neons.forEach((rig, i) => {
+      const { speed, phase } = beats[i]!;
+      let level = 0.85 + 0.25 * Math.sin(time * speed + phase);
+      if (i % 4 === 1) level *= flicker(time + phase * 3, i);
+      rig.setBrightness(level);
+    });
+    const kick = (1 - ((time * 2) % 1)) ** 3;
+    beam.setBrightness(0.75 + 0.45 * kick);
+    eq.update(time, dt, kick);
+    // Kask nods on the beat, scratches with its right hand and throws its left one up now and
+    // then.
+    mascot.head.rotation.x = 0.12 * Math.sin(time * Math.PI * 2) ** 2;
+    mascot.head.rotation.z = 0.06 * Math.sin(time * Math.PI);
+    mascot.head.update();
+    const [left, right] = mascot.arms;
+    right!.rotation.y = 0.22 * Math.sin(time * 16) * Math.max(0, Math.sin(time * 1.3));
+    right!.update();
+    left!.rotation.x = -1.1 * bump(((time + 2) % 8) / 1.8);
+    left!.update();
+  });
   return group;
+}
+
+/** A neon tube on the blink: off in short random bursts, about once every 7 seconds. */
+function flicker(time: number, seed: number): number {
+  const t = time % 7;
+  if (t > 0.9) return 1;
+  const slot = Math.floor(time * 14) + seed * 101;
+  const noise = Math.sin(slot * 12.9898) * 43758.5453;
+  return noise - Math.floor(noise) < 0.5 ? 0.2 : 1;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -363,7 +407,7 @@ function dim(neon: string): Color {
 /**
  * A dark tower outlined in neon: corner strips facing the viewer, a lit roof edge, and lit
  * windows as horizontal bands, vertical columns or a single frame (the Black City's blocks).
- * Tall ones get a setback and an antenna with a red light.
+ * Tall ones get a setback and an antenna with a red light. Returns the rig of its neon trims.
  */
 function tower(
   kit: Kit,
@@ -373,16 +417,19 @@ function tower(
   neon: string,
   style: Style,
   rand: () => number,
-): void {
+): Rig {
   const body = rand() < 0.5 ? C.tower : C.towerDark;
   const windows = dim(neon);
+  const trims = kit.rig();
   kit.part('box', 0, 0, 0, w, h, d, body);
   // The neon edges rise a lip above the roof: flush with it, they would z-fight with it.
   const top = h + NEON_LIP;
-  for (const x of [-w / 2, w / 2]) kit.part('glowBox', x, 0, d / 2, 0.16, top, 0.16, neon);
-  kit.part('glowBox', 0, h - 0.2, d / 2, w + 0.02, 0.2 + NEON_LIP, 0.14, neon);
-  for (const x of [-w / 2, w / 2])
-    kit.part('glowBox', x, h - 0.2, 0, 0.14, 0.2 + NEON_LIP, d + 0.02, neon);
+  kit.into(trims, () => {
+    for (const x of [-w / 2, w / 2]) kit.part('glowBox', x, 0, d / 2, 0.16, top, 0.16, neon);
+    kit.part('glowBox', 0, h - 0.2, d / 2, w + 0.02, 0.2 + NEON_LIP, 0.14, neon);
+    for (const x of [-w / 2, w / 2])
+      kit.part('glowBox', x, h - 0.2, 0, 0.14, 0.2 + NEON_LIP, d + 0.02, neon);
+  });
 
   if (style === 'bands') {
     for (let y = 2.2; y < h - 1.6; y += 2.6) {
@@ -403,12 +450,14 @@ function tower(
     const fw = w * 0.72;
     const y0 = Math.min(1.6, h * 0.3);
     const y1 = h - Math.min(1.2, h * 0.2);
-    kit
-      .part('glowBox', 0, y0, d / 2, fw, 0.16, 0.06, neon)
-      .part('glowBox', 0, y1 - 0.16, d / 2, fw, 0.16, 0.06, neon)
-      .part('glowBox', -fw / 2, y0, d / 2, 0.16, y1 - y0, 0.06, neon)
-      .part('glowBox', fw / 2, y0, d / 2, 0.16, y1 - y0, 0.06, neon)
-      .part('glowBox', 0, 0, d / 2, 1, Math.min(1.4, y0 - 0.1), 0.06, windows);
+    kit.into(trims, () =>
+      kit
+        .part('glowBox', 0, y0, d / 2, fw, 0.16, 0.06, neon)
+        .part('glowBox', 0, y1 - 0.16, d / 2, fw, 0.16, 0.06, neon)
+        .part('glowBox', -fw / 2, y0, d / 2, 0.16, y1 - y0, 0.06, neon)
+        .part('glowBox', fw / 2, y0, d / 2, 0.16, y1 - y0, 0.06, neon),
+    );
+    kit.part('glowBox', 0, 0, d / 2, 1, Math.min(1.4, y0 - 0.1), 0.06, windows);
   }
 
   if (h > 16) {
@@ -418,6 +467,7 @@ function tower(
       .part('cylinder', w * 0.12, h + 2.6, 0, 0.16, 5, 0.16, C.line)
       .part('glow', w * 0.12, h + 7.7, 0, 0.45, 0.45, 0.45, C.red);
   }
+  return trims;
 }
 
 /** A tapered 80s spire on a drum, ringed with red neon, a red light at the tip. */
@@ -476,7 +526,8 @@ function person(kit: Kit, hoodie: string, skin: string): void {
  * The MeloRadio booth: a dark desk with two decks and a mixer, its "on air" sign in front,
  * a speaker stack on each side, and Kask the mascot mixing behind it.
  */
-function djBooth(kit: Kit, signs: Quads): void {
+/** Returns Kask's rigs. */
+function djBooth(kit: Kit, signs: Quads): { head: Rig; arms: Rig[] } {
   const top = 1.15;
   kit
     .part('box', 0, 0, 0, 4.4, top, 1.6, C.towerLight)
@@ -515,7 +566,7 @@ function djBooth(kit: Kit, signs: Quads): void {
     }
   }
 
-  kask(kit, 0, 1.45, -0.95, 2.1);
+  return kask(kit, 0, 1.45, -0.95, 2.1);
 }
 
 /**
@@ -523,7 +574,13 @@ function djBooth(kit: Kit, signs: Quads): void {
  * headband, lemon ear cups and an ink face. `size` is the head's width; `y0` its bottom.
  * A violet hoodie holds it up, its arms reaching the decks.
  */
-function kask(kit: Kit, x: number, y0: number, z: number, size: number): void {
+function kask(
+  kit: Kit,
+  x: number,
+  y0: number,
+  z: number,
+  size: number,
+): { head: Rig; arms: Rig[] } {
   const u = size / 60;
   /** Height above the head's bottom of an SVG y coordinate (the head spans y 34–100). */
   const Y = (svg: number) => y0 + (100 - svg) * u;
@@ -532,26 +589,35 @@ function kask(kit: Kit, x: number, y0: number, z: number, size: number): void {
 
   // Body and arms.
   kit.part('box', x, 0, z, 34 * u, y0 + 0.1, 26 * u, C.violet);
-  for (const side of [-1, 1]) {
-    limb(kit, [x + side * 15 * u, y0 - 0.25, z + 0.1], [x + side * 1.3, 1.2, 0.2], 0.16, C.violet);
-  }
+  // Each arm pivots at its shoulder.
+  const arms = [-1, 1].map((side) => {
+    const shoulder: [number, number, number] = [x + side * 15 * u, y0 - 0.25, z + 0.1];
+    const arm = kit.rig(...shoulder);
+    kit.into(arm, () => limb(kit, shoulder, [x + side * 1.3, 1.2, 0.2], 0.16, C.violet));
+    return arm;
+  });
 
-  kit
-    .part('box', x, Y(100), z, 60 * u, 66 * u, depth, C.cream)
-    // Headband: two uprights and the arch, in the brand violet.
-    .part('box', x - 39 * u, Y(48), z, 10 * u, 34 * u, 12 * u, C.violet)
-    .part('box', x + 39 * u, Y(48), z, 10 * u, 34 * u, 12 * u, C.violet);
-  // The arch sits on top of the uprights (SVG y 14–24).
-  kit.part('box', x, Y(24), z, 88 * u, 10 * u, 12 * u, C.violet);
-  for (const side of [-1, 1]) {
+  // The head pivots on the body.
+  const head = kit.rig(x, y0, z);
+  kit.into(head, () => {
     kit
-      .part('box', x + side * 39 * u, Y(86), z, 18 * u, 38 * u, 30 * u, C.lemon)
-      // The ink ring is a touch shorter than the cup, so their tops are not coplanar.
-      .part('box', x + side * 32 * u, Y(85), z, 4 * u, 36 * u, 31 * u, C.ink);
-    // Slanted eyes.
-    kit.part('box', x + side * 11 * u, Y(68), front, 8 * u, 10 * u, 0.04, C.ink, { z: -0.2 });
-  }
-  kit.part('box', x, Y(80), front, 16 * u, 8 * u, 0.04, C.ink);
+      .part('box', x, Y(100), z, 60 * u, 66 * u, depth, C.cream)
+      // Headband: two uprights and the arch, in the brand violet.
+      .part('box', x - 39 * u, Y(48), z, 10 * u, 34 * u, 12 * u, C.violet)
+      .part('box', x + 39 * u, Y(48), z, 10 * u, 34 * u, 12 * u, C.violet);
+    // The arch sits on top of the uprights (SVG y 14–24).
+    kit.part('box', x, Y(24), z, 88 * u, 10 * u, 12 * u, C.violet);
+    for (const side of [-1, 1]) {
+      kit
+        .part('box', x + side * 39 * u, Y(86), z, 18 * u, 38 * u, 30 * u, C.lemon)
+        // The ink ring is a touch shorter than the cup, so their tops are not coplanar.
+        .part('box', x + side * 32 * u, Y(85), z, 4 * u, 36 * u, 31 * u, C.ink);
+      // Slanted eyes.
+      kit.part('box', x + side * 11 * u, Y(68), front, 8 * u, 10 * u, 0.04, C.ink, { z: -0.2 });
+    }
+    kit.part('box', x, Y(80), front, 16 * u, 8 * u, 0.04, C.ink);
+  });
+  return { head, arms };
 }
 
 /**
@@ -575,28 +641,66 @@ function gameScreen(kit: Kit, signs: Quads): void {
 
 /**
  * The landmark: a giant equalizer in the accent colour, ten bars of LED segments sheared to
- * the right like the site's sound bars, merged into one mesh.
+ * the right like the site's sound bars. One InstancedMesh: each frame, a bar lights as many
+ * segments as its level (the ones above are scaled to nothing), at rest the site's profile.
  */
-function equalizer(ctx: DecorContext, x: number, y: number, z: number): Mesh {
+function equalizer(ctx: DecorContext, x: number, y: number, z: number) {
   const heights = [4, 7, 11, 15, 19, 14, 10, 12, 6, 3];
   const bar = 1.5;
   const gap = 0.45;
   const step = 1.5;
+  const max = 15;
   const total = heights.length * bar + (heights.length - 1) * gap;
   const shear = new Matrix4().makeShear(0, 0, Math.tan(0.18), 0, 0, 0);
   const rotation = new Quaternion();
-  const parts = heights.flatMap((h, i) => {
+  const mesh = new InstancedMesh(unitBox, accentMaterial(ctx, 0.3), heights.length * max);
+  mesh.userData.ownMaterial = true;
+  const matrix = new Matrix4();
+  heights.forEach((_, i) => {
     const bx = -total / 2 + bar / 2 + i * (bar + gap);
-    return Array.from({ length: Math.round(h / step) }, (_, k) => ({
-      primitive: 'box' as const,
-      matrix: new Matrix4()
+    for (let k = 0; k < max; k++) {
+      matrix
         .compose(new Vector3(bx, k * step, 0), rotation, new Vector3(bar, step - 0.3, 1.8))
-        .premultiply(shear),
-    }));
+        .premultiply(shear);
+      mesh.setMatrixAt(i * max + k, matrix);
+    }
   });
-  const mesh = new Mesh(mergeParts(parts), accentMaterial(ctx, 0.3));
+  mesh.computeBoundingSphere();
+  const base = (mesh.instanceMatrix.array as Float32Array).slice();
+  const zero = new Matrix4().makeScale(0, 0, 0);
+  /** Segments lit per bar, and the smoothed level they follow. */
+  const lit = heights.map(() => max);
+  const levels = heights.map((h) => h / step);
+  const show = (i: number, n: number) => {
+    if (n === lit[i]) return;
+    const array = mesh.instanceMatrix.array as Float32Array;
+    for (let k = 0; k < max; k++) {
+      const at = (i * max + k) * 16;
+      if (k < n) array.set(base.subarray(at, at + 16), at);
+      else zero.toArray(array, at);
+    }
+    lit[i] = n;
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  heights.forEach((h, i) => show(i, Math.round(h / step)));
   mesh.position.set(x, y, z);
-  return mesh;
+
+  return {
+    mesh,
+    /** Bars jump on the music (fast rise, slower fall), around the site's profile. */
+    update(time: number, dt: number, kick: number): void {
+      heights.forEach((h, i) => {
+        const wave =
+          0.5 +
+          0.3 * Math.sin(time * (3.1 + i * 0.7) + i * 1.9) +
+          0.2 * Math.sin(time * (5.3 - i * 0.3) + i * 0.4);
+        const target = (h / step) * (0.35 + 0.55 * wave + 0.25 * kick);
+        const level = Math.max(target, levels[i]! - dt * 14);
+        levels[i] = level;
+        show(i, Math.max(1, Math.min(max, Math.round(level))));
+      });
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

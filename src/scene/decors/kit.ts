@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  type BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
@@ -395,6 +396,8 @@ export class Kit {
   private readonly euler = new Euler();
   private readonly scale = new Vector3();
   private readonly colorCache = new Map<ColorRepresentation, Color>();
+  /** The baked meshes, by primitive, once `build()` ran (rigs read them). */
+  readonly meshes = new Map<Primitive, InstancedMesh>();
 
   /** Sets the current object frame: position on the ground and heading (Y rotation). */
   at(x: number, y: number, z: number, rotY = 0): this {
@@ -433,15 +436,38 @@ export class Kit {
     return this;
   }
 
+  /**
+   * A rig pivoting at a local position of the current frame. Fill it with `into()`; it can
+   * move its parts once the kit is built.
+   */
+  rig(x = 0, y = 0, z = 0): Rig {
+    return new Rig(this.frame.clone().multiply(new Matrix4().makeTranslation(x, y, z)), this);
+  }
+
+  /** Every part `build` adds goes into `rig` as well (rigs must not overlap). */
+  into<T>(rig: Rig, build: () => T): T {
+    const before = new Map([...this.buckets].map(([p, b]) => [p, b.matrices.length]));
+    const result = build();
+    for (const [primitive, bucket] of this.buckets) {
+      const start = before.get(primitive) ?? 0;
+      if (bucket.matrices.length > start) {
+        rig.ranges.push({ primitive, start, count: bucket.matrices.length - start });
+      }
+    }
+    return result;
+  }
+
   build(): InstancedMesh[] {
-    return [...this.buckets].map(([primitive, { matrices, colors }]) =>
-      bake(
+    return [...this.buckets].map(([primitive, { matrices, colors }]) => {
+      const mesh = bake(
         primitives[primitive],
         isGlow(primitive) ? glowMaterial : propMaterial,
         matrices,
         colors,
-      ),
-    );
+      );
+      this.meshes.set(primitive, mesh);
+      return mesh;
+    });
   }
 
   private color(value: ColorRepresentation | Color): Color {
@@ -473,8 +499,15 @@ export class Quads {
   private readonly position = new Vector3();
   private readonly quaternion = new Quaternion();
   private readonly euler = new Euler();
+  /** The merged mesh, once `build()` ran (rigs read it). */
+  mesh: Mesh | null = null;
 
   constructor(private readonly atlas: Texture) {}
+
+  /** Number of quads added so far: the index the next `add()` gets. */
+  get size(): number {
+    return this.geometries.length;
+  }
 
   /** Adds a `w × h` quad centred at a local position of `frame`, facing its +Z. */
   add(
@@ -512,7 +545,8 @@ export class Quads {
     const material = unlit
       ? new MeshBasicMaterial({ map: this.atlas, side: DoubleSide })
       : new MeshLambertMaterial({ map: this.atlas, side: DoubleSide });
-    return new Mesh(merged, material);
+    this.mesh = new Mesh(merged, material);
+    return this.mesh;
   }
 }
 
@@ -533,12 +567,225 @@ export function mergeParts(parts: { primitive: Primitive; matrix: Matrix4 }[]): 
 /** Frees what a slice owns (ground geometries, per-slice materials, instance buffers). */
 export function disposeDecor(group: Group): void {
   group.traverse((object) => {
-    if (object instanceof InstancedMesh) object.dispose();
-    else if (object instanceof Mesh) {
+    if (object instanceof InstancedMesh) {
+      object.dispose();
+      if (object.userData.ownMaterial) (object.material as Material).dispose();
+    } else if (object instanceof Mesh) {
       if (!object.userData.shared) object.geometry.dispose();
       // Extruded shapes may carry one material per group (caps, walls).
       const materials = object.material as Material | Material[];
       for (const material of Array.isArray(materials) ? materials : [materials]) material.dispose();
     }
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Animation
+//
+// Decors are baked into a few InstancedMeshes, so a moving part is not an Object3D of its own:
+// a `Rig` remembers which instances (and which textured quads) it owns and rewrites them in
+// place, around a pivot. No extra draw call, and only the rewritten ranges are uploaded.
+
+/** Per-frame animation of a slice: `time` in seconds (stops while paused), `dt` the frame time. */
+export type DecorTick = (time: number, dt: number) => void;
+
+/** Registers the slice's animation. World only calls it while the slice is visible. */
+export function animate(group: Group, tick: DecorTick): void {
+  group.userData.tick = tick;
+}
+
+const RIG_LOCAL = new Matrix4();
+const RIG_MATRIX = new Matrix4();
+const RIG_TMP = new Matrix4();
+const RIG_QUATERNION = new Quaternion();
+const RIG_VERTEX = new Vector3();
+
+interface RigRange {
+  primitive: Primitive;
+  start: number;
+  count: number;
+}
+
+/**
+ * A moving part of a decor. Set `position`, `rotation` and `scale` (relative to the pivot, as
+ * on an Object3D), then call `update()`.
+ */
+export class Rig {
+  readonly position = new Vector3();
+  readonly rotation = new Euler();
+  readonly scale = new Vector3(1, 1, 1);
+  /** @internal Instance ranges, filled by `Kit.into()`. */
+  readonly ranges: RigRange[] = [];
+  private readonly inverse: Matrix4;
+  private readonly quads: { quads: Quads; index: number }[] = [];
+  private instances:
+    | {
+        mesh: InstancedMesh;
+        start: number;
+        count: number;
+        base: Float32Array;
+        colors: Float32Array | null;
+      }[]
+    | null = null;
+  private vertices: { attribute: BufferAttribute; start: number; base: Float32Array }[] = [];
+
+  /** `pivot`: the rig's frame in slice space. */
+  constructor(
+    private readonly pivot: Matrix4,
+    private readonly kit?: Kit,
+  ) {
+    this.inverse = pivot.clone().invert();
+  }
+
+  /** A rig with no instances, pivoting at a point of the slice (for quads). */
+  static at(x: number, y: number, z: number, rotY = 0): Rig {
+    const pivot = new Matrix4().compose(
+      new Vector3(x, y, z),
+      new Quaternion().setFromAxisAngle(UP, rotY),
+      ONE,
+    );
+    return new Rig(pivot);
+  }
+
+  /** Moves quad `index` of `quads` (its index is `quads.size` before adding it) with the rig. */
+  attach(quads: Quads, index: number): this {
+    this.quads.push({ quads, index });
+    return this;
+  }
+
+  /** Applies the current transform to the instances and quads of the rig. */
+  update(): void {
+    this.resolve();
+    RIG_QUATERNION.setFromEuler(this.rotation);
+    RIG_LOCAL.compose(this.position, RIG_QUATERNION, this.scale);
+    RIG_MATRIX.multiplyMatrices(this.pivot, RIG_LOCAL).multiply(this.inverse);
+    for (const { mesh, start, count, base } of this.instances!) {
+      const target = mesh.instanceMatrix;
+      const array = target.array as Float32Array;
+      for (let i = 0; i < count; i++) {
+        RIG_TMP.fromArray(base, i * 16)
+          .premultiply(RIG_MATRIX)
+          .toArray(array, (start + i) * 16);
+      }
+      target.addUpdateRange(start * 16, count * 16);
+      target.needsUpdate = true;
+    }
+    for (const { attribute, start, base } of this.vertices) {
+      const array = attribute.array as Float32Array;
+      for (let v = 0; v < 4; v++) {
+        RIG_VERTEX.fromArray(base, v * 3)
+          .applyMatrix4(RIG_MATRIX)
+          .toArray(array, (start + v) * 3);
+      }
+      attribute.addUpdateRange(start * 3, 12);
+      attribute.needsUpdate = true;
+    }
+  }
+
+  /** Multiplies the colour of the rig's instances by `factor` (glowing parts: brighter). */
+  setBrightness(factor: number): void {
+    this.resolve();
+    for (const { mesh, start, count, colors } of this.instances!) {
+      const target = mesh.instanceColor;
+      if (!target || !colors) continue;
+      const array = target.array as Float32Array;
+      for (let i = 0; i < count * 3; i++) array[start * 3 + i] = colors[i]! * factor;
+      target.addUpdateRange(start * 3, count * 3);
+      target.needsUpdate = true;
+    }
+  }
+
+  private resolve(): void {
+    if (this.instances) return;
+    this.instances = this.ranges.flatMap(({ primitive, start, count }) => {
+      const mesh = this.kit?.meshes.get(primitive);
+      if (!mesh) return [];
+      const matrices = mesh.instanceMatrix.array as Float32Array;
+      const colors = mesh.instanceColor?.array as Float32Array | undefined;
+      return [
+        {
+          mesh,
+          start,
+          count,
+          base: matrices.slice(start * 16, (start + count) * 16),
+          colors: colors ? colors.slice(start * 3, (start + count) * 3) : null,
+        },
+      ];
+    });
+    this.vertices = this.quads.flatMap(({ quads, index }) => {
+      const attribute = quads.mesh?.geometry.getAttribute('position') as
+        BufferAttribute | undefined;
+      if (!attribute) return [];
+      // Each quad is a 1 × 1 segment plane: 4 vertices, merged in the order they were added.
+      const start = index * 4;
+      const base = (attribute.array as Float32Array).slice(start * 3, (start + 4) * 3);
+      return [{ attribute, start, base }];
+    });
+  }
+}
+
+/**
+ * A pool of small moving things (music notes, smoke puffs) on one shared geometry: one
+ * InstancedMesh, `set()` each instance every frame, then `commit()`.
+ */
+export class Swarm {
+  readonly mesh: InstancedMesh;
+  private readonly matrix = new Matrix4();
+  private readonly position = new Vector3();
+  private readonly quaternion = new Quaternion();
+  private readonly euler = new Euler();
+  private readonly scale = new Vector3();
+
+  constructor(geometry: BufferGeometry, count: number, glow: boolean) {
+    this.mesh = new InstancedMesh(geometry, glow ? glowMaterial : propMaterial, count);
+    this.mesh.userData.shared = true;
+    // Instances wander off their start: the slice is culled as a whole anyway.
+    this.mesh.frustumCulled = false;
+    for (let i = 0; i < count; i++) this.hide(i);
+  }
+
+  set(i: number, x: number, y: number, z: number, s: number, rotY = 0, rotZ = 0): void {
+    this.position.set(x, y, z);
+    this.quaternion.setFromEuler(this.euler.set(0, rotY, rotZ, 'YXZ'));
+    this.scale.setScalar(Math.max(s, 1e-4));
+    this.mesh.setMatrixAt(i, this.matrix.compose(this.position, this.quaternion, this.scale));
+  }
+
+  color(i: number, color: Color): void {
+    this.mesh.setColorAt(i, color);
+  }
+
+  hide(i: number): void {
+    this.mesh.setMatrixAt(i, this.matrix.makeScale(0, 0, 0));
+  }
+
+  commit(): void {
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+/** Smooth 0 → 1 → 0 bump over `t` in [0, 1] (0 outside). */
+export function bump(t: number): number {
+  return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2;
+}
+
+/** Ease-out with a small overshoot, for things popping into place. */
+export function easeOutBack(t: number): number {
+  const c = 1.7;
+  const u = Math.min(1, Math.max(0, t)) - 1;
+  return 1 + (c + 1) * u ** 3 + c * u ** 2;
+}
+
+/**
+ * Show / hide cycle for things popping in and out (pins, chat bubbles): the scale over time,
+ * with `shown` and `hidden` durations and a `phase` offset (seconds).
+ */
+export function popCycle(time: number, shown: number, hidden: number, phase: number): number {
+  const pop = 0.35;
+  const t = (time + phase) % (shown + hidden);
+  if (t < pop) return easeOutBack(t / pop);
+  if (t < shown - pop) return 1;
+  if (t < shown) return 1 - ((t - shown + pop) / pop) ** 2;
+  return 0;
 }
