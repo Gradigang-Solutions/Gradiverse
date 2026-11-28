@@ -42,8 +42,6 @@ const tunables = {
   cardHeight: 0,
   /** Resting fold of the cards (0 = flat). */
   cardCurve: 0.04,
-  /** Card opacity, so the decor shows through (1 = opaque). */
-  cardOpacity: 0.92,
   /** How long the disc trails behind the cards (higher = tighter). */
   discFollow: 3,
   tiltDeg: 10,
@@ -132,7 +130,6 @@ export class Experience {
         folder.add(tunables, 'cardGap', 0.9, 1.6, 0.01);
         folder.add(tunables, 'cardHeight', -0.5, 0.5, 0.01);
         folder.add(tunables, 'cardCurve', -0.2, 0.2, 0.005);
-        folder.add(tunables, 'cardOpacity', 0.3, 1, 0.01);
         folder.add(tunables, 'discFollow', 0.5, 20, 0.1);
         folder.add(tunables, 'tiltDeg', -30, 30, 0.5);
         folder.onChange(() => this.applyLayout());
@@ -200,7 +197,6 @@ export class Experience {
       gap: tunables.cardGap,
       height: tunables.cardHeight * radius,
       curve: tunables.cardCurve,
-      opacity: tunables.cardOpacity,
       tilt: MathUtils.degToRad(tunables.tiltDeg),
     });
   }

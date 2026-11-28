@@ -35,8 +35,6 @@ export interface CardLayout {
   gap: number;
   /** Resting fold of the cards, relative to their width (0 = flat). */
   curve: number;
-  /** Card opacity, even for the front one (1 = opaque). */
-  opacity: number;
   /** Roll of the ring: >0 makes cards come from the top-right and leave bottom-left. */
   tilt: number;
   /** Vertical offset of the ring in camera space. */
@@ -70,10 +68,6 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uSize;
   uniform float uFocus;
   uniform float uOpacity;
-  uniform float uAlpha;
-  uniform float uHover;
-  uniform vec2 uArcRadii;
-  uniform vec2 uArcFade;
   uniform float uGlare;
   varying vec2 vUv;
 
@@ -83,13 +77,8 @@ const fragmentShader = /* glsl */ `
     float d = max(q.x, q.y);
     float aa = fwidth(d);
     float alpha = 1.0 - smoothstep(-aa, 0.0, d);
-    // See-through cards to glimpse the decor behind; the dark arc carrying the text (away
-    // from the top-right corner, as drawn in the texture) stays denser.
-    float arc = length((vec2(1.0) - vUv) / uArcRadii);
-    float material = mix(uAlpha, 1.0, smoothstep(uArcFade.x, uArcFade.y, arc) * 0.7);
-    // Hovered: almost opaque.
-    material = mix(material, max(material, 0.97), uHover);
-    alpha *= material * uOpacity;
+    // Opaque cards; uOpacity only fades them in and out at the edges of the view.
+    alpha *= uOpacity;
     if (alpha < 0.01) discard;
 
     vec3 color = texture2D(uMap, vUv).rgb * mix(0.4, 1.0, uFocus);
@@ -117,13 +106,11 @@ export class Cards {
   private readonly geometry = new PlaneGeometry(CARD_WIDTH, CARD_HEIGHT, 24, 12);
   private readonly bend = { value: 0 };
   private readonly curve = { value: 0.04 };
-  private readonly alpha = { value: 0.85 };
   private readonly meshes: CardMesh[] = [];
   private layout: CardLayout = {
     radius: 5,
     gap: 1.06,
     curve: 0.04,
-    opacity: 0.85,
     tilt: 0.17,
     height: 0,
   };
@@ -164,20 +151,17 @@ export class Cards {
         uniforms: {
           uMap: { value: map },
           uSize: { value: [CARD_WIDTH, CARD_HEIGHT] },
-          uArcRadii: { value: ARC_RADII },
-          uArcFade: { value: ARC_FADE },
           uGlare: { value: 0 },
           uFocus: { value: 0 },
           uOpacity: { value: 1 },
-          uHover: { value: 0 },
           uBend: this.bend,
           uCurve: this.curve,
-          uAlpha: this.alpha,
         },
       });
       const mesh = new Mesh(this.geometry, material);
       mesh.userData.index = index;
       mesh.userData.tilt = new Vector2();
+      mesh.userData.hover = 0;
       // Turn around the ring first (Y), then tilt on the card's own axis (X).
       mesh.rotation.order = 'YXZ';
       mesh.renderOrder = 10;
@@ -193,7 +177,6 @@ export class Cards {
   setLayout(layout: CardLayout): void {
     this.layout = layout;
     this.curve.value = layout.curve;
-    this.alpha.value = layout.opacity;
     this.ring.position.set(0, layout.height, 0);
     this.ring.rotation.z = layout.tilt;
   }
@@ -234,8 +217,8 @@ export class Cards {
       const hovered = i === this.hoveredIndex;
       uniforms.uFocus!.value +=
         (Math.min(1, focus + (hovered ? 0.25 : 0)) - uniforms.uFocus!.value) * k;
-      const hover = (uniforms.uHover!.value +=
-        ((hovered ? 1 : 0) - uniforms.uHover!.value) * kHover);
+      const hover = (mesh.userData.hover +=
+        ((hovered ? 1 : 0) - (mesh.userData.hover as number)) * kHover) as number;
       uniforms.uOpacity!.value = 1 - smoothstep(maxAngle - spacing, maxAngle, Math.abs(angle));
       mesh.scale.setScalar(0.86 + 0.14 * focus + hover * 0.03);
 
