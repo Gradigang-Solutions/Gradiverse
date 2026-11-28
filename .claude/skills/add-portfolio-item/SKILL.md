@@ -118,7 +118,8 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   through `Quads` (one draw call). Nodding to the project's content (game modes, key words) works
   well: Kanji Battle's nobori show 漢字 · かるた · 読み · 戦.
 - **Typography / UI**: UI stays in the DOM (`src/ui/`), dark glass panels, accent used sparingly.
-- **Motion**: slow and calm. Everything must respect `prefers-reduced-motion`.
+- **Motion**: slow and calm. Everything must respect `prefers-reduced-motion`. Each decor gets
+  a few small looping animations tied to its story (see "Decor animations" below).
 
 ### Bespoke decor (procedural)
 
@@ -196,6 +197,35 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   on screen and the whole world reads as a flat rectangular map from r ≈ 16 to the rim. Author
   coastlines as coarse lon/lat lists, smooth them in lon/lat space, then project.
 
+### Decor animations
+
+A few living details per slice, never a busy scene, placed where they are seen (the
+foreground under the front card, or the landmark above it): Kanji Battle's sails, pennant and
+nobori breathe in the wind and the tanuki bow their heads; Kringel's reels turn, its VU
+needles dance, notes float out of the studio monitors in the foreground (not the far
+speakers: the card hides them) and the cat swishes its tail; MeloMatch's equalizer plays, its
+neons breathe (one in four stutters) and Kask nods, scratches and throws a hand up; MetaMap's
+compass needle swings back to north and a few pins drop in and out; Pokésino's fire licks,
+sparks and smokes; Twitch Party's cheerers hop, a waver waves and the chat bubbles pop in and
+out.
+
+- Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
+  visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames
+  stay slow at the lowest pixel ratio (`?motion=off` turns it off too; the dev panel has a
+  toggle). A paused decor freezes in place, so every pose must look fine as a still.
+- Moving parts stay inside the slice's instanced meshes: `const rig = kit.rig(px, py, pz)` (the
+  pivot, in the current frame), then `kit.into(rig, () => { …parts… })`; set `rig.position`,
+  `rig.rotation`, `rig.scale` and call `rig.update()` in the tick. `rig.setBrightness(f)` dims
+  or boosts glowing parts (neons, flames). Quads follow a rig with `rig.attach(quads,
+quads.size)` called just before the `quads.add()`; `Rig.at(x, y, z, rotY)` is a rig with no
+  instances (chat bubbles). Rigs must not overlap (one rig per instance). No draw call is added:
+  only the rewritten instance ranges are uploaded.
+- Things that fly off (notes, smoke, sparks): a `Swarm` (one `InstancedMesh` on a shared
+  geometry, `set()` each instance then `commit()`), sized with `density`.
+- Helpers: `bump` (0 → 1 → 0 pulse, for a nod), `easeOutBack`, `popCycle` (show / hide
+  timing with a pop). Derive randomness from time with a hash, never call `Math.random()` per
+  frame; keep the tick free of allocations.
+
 To review a decor: `pnpm dev`, rotate to the project (arrow keys), wait for the disc to settle (it
 trails the cards), then press `H` (dev only) to hide the cards and see the slice unobstructed.
 
@@ -219,7 +249,8 @@ Check each item before adding 3D assets:
   cheap tests first, use squared distances (`Math.hypot` is slow in hot loops), and keep
   polygons light (~50 points per shore). A bevelled `ExtrudeGeometry` costs about twice a flat
   one: skip the bevel on big outlines.
-- **No per-frame allocations** in `update()` (reuse vectors/colors); no raycast per pointer event.
+- **No per-frame allocations** in `update()` or a decor tick (reuse vectors/colors); no raycast
+  per pointer event. A decor tick should rewrite at most a few hundred instances per frame.
 - **Dispose** geometries, materials and textures when removing an object.
 - **Pixel ratio** stays capped at 2; no post-processing pass without measuring its cost on mobile.
 

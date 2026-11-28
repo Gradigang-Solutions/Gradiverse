@@ -2,6 +2,7 @@ import { Color, Group } from 'three';
 import type { Project } from '../data/schema.ts';
 import { wrap, type Carousel } from './Carousel.ts';
 import { decorBuilders, disposeDecor } from './decors/index.ts';
+import type { DecorTick } from './decors/kit.ts';
 import { seededRandom } from './random.ts';
 import { createStoneDisc } from './Stone.ts';
 
@@ -28,6 +29,8 @@ export class World {
    * is what makes the scene feel like it turns around a still viewer.
    */
   private position = 0;
+  /** Clock of the decor animations: it only runs while they play. */
+  private time = 0;
 
   constructor(
     projects: Project[],
@@ -41,6 +44,7 @@ export class World {
   /**
    * @param visibleAngle half of the horizontal angle the camera can see on the ground.
    * @param follow how fast the disc catches up with the cards (1/s).
+   * @param motion play the decors' own animations (sails, fire, notes…).
    */
   update(
     carousel: Carousel,
@@ -48,7 +52,9 @@ export class World {
     animate: boolean,
     visibleAngle: number,
     follow: number,
+    motion: boolean,
   ): void {
+    if (motion) this.time += dt;
     this.position = animate
       ? this.position + (carousel.current - this.position) * (1 - Math.exp(-dt * follow))
       : carousel.current;
@@ -80,6 +86,8 @@ export class World {
         const t = Math.min(1, zone.age / RISE_DURATION);
         zone.group.scale.y = Math.max(0.001, 1 - (1 - t) ** 3);
       }
+      // Only the visible slices animate.
+      if (motion) (zone.group.userData.tick as DecorTick | undefined)?.(this.time, dt);
     }
   }
 

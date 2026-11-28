@@ -14,8 +14,10 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
   type AtlasCell,
+  bump,
   type DecorContext,
   facing,
   frame,
@@ -24,6 +26,7 @@ import {
   mergeParts,
   polar,
   Quads,
+  type Rig,
   SLICE_INNER,
   SLICE_OUTER,
   washiTexture,
@@ -168,7 +171,7 @@ export function kanjiHarbor(ctx: DecorContext): Group {
   const junkAngle = A(0.24);
   const [junkX, junkZ] = polar(58, junkAngle);
   kit.at(junkX, WATER_Y - 0.3, junkZ, facing(junkAngle) - 0.4);
-  junk(kit, quads);
+  const rigging = junk(kit, quads);
   take(junkX, junkZ, 11);
 
   // ---- The quay: one composition around the pier axis ---------------------------------------
@@ -204,6 +207,7 @@ export function kanjiHarbor(ctx: DecorContext): Group {
   }
 
   // Two nobori banners flanking the plaza, written with the game's name.
+  const nobori: Rig[] = [];
   (
     [
       [-4.6, 0],
@@ -215,6 +219,8 @@ export function kanjiHarbor(ctx: DecorContext): Group {
       .part('cylinder', 0, 0, 0, 0.12, 5.6, 0.12, C.darkWood)
       // Top rod holding the cloth.
       .part('cylinder', 0, 5.42, 0, 0.07, 1.1, 0.07, C.darkWood, { z: -Math.PI / 2 });
+    // The cloth flutters around its pole.
+    nobori.push(kit.rig().attach(quads, quads.size));
     quads.add(kit.matrix, NOBORI[i]!, 0.55, 3.6, 0, 1.0, 3.6);
   });
 
@@ -242,12 +248,13 @@ export function kanjiHarbor(ctx: DecorContext): Group {
   person(kit, C.tatami, true);
 
   // Tanuki: a big one guarding the right bamboo grove, a small one by the left stall.
+  const heads: Rig[] = [];
   for (const [t, r, size] of [
     [0.74, 19.5, 3.2],
     [-0.27, 19.5, 1.5],
   ] as const) {
     kit.at(...xyz(r, A(t), QUAY_Y), facing(A(t)) - 0.25 * Math.sign(t));
-    tanuki(kit, size);
+    heads.push(tanuki(kit, size));
   }
 
   // Bamboo groves framing the quay.
@@ -331,6 +338,27 @@ export function kanjiHarbor(ctx: DecorContext): Group {
   group.add(...kit.build());
   const banners = quads.build();
   if (banners) group.add(banners);
+
+  animate(group, (time) => {
+    // Sails breathing in the breeze, each on its own beat; the pennant and the nobori flap.
+    rigging.sails.forEach((sail, i) => {
+      sail.rotation.y = 0.05 * Math.sin(time * 0.8 + i * 1.7) + 0.02 * Math.sin(time * 2.1 + i);
+      sail.update();
+    });
+    rigging.pennant.rotation.y = 0.3 * Math.sin(time * 3.2) + 0.12 * Math.sin(time * 7.9);
+    rigging.pennant.update();
+    nobori.forEach((cloth, i) => {
+      cloth.rotation.y = 0.14 * Math.sin(time * 1.6 + i * 2.3) + 0.05 * Math.sin(time * 4.3 + i);
+      cloth.update();
+    });
+    // The tanuki greet the visitors with a slow bow of the head, now and then.
+    heads.forEach((head, i) => {
+      const period = 6.5 + i * 1.3;
+      const t = ((time + i * 2.4) % period) / 1.6;
+      head.rotation.x = 0.38 * bump(t);
+      head.update();
+    });
+  });
   return group;
 }
 
@@ -529,18 +557,25 @@ function samurai(kit: Kit): void {
 }
 
 /** Shigaraki-style tanuki: round belly, straw hat, sake bottle. */
-function tanuki(kit: Kit, size: number): void {
+/** Returns the rig of its head (hat included), pivoting at the neck. */
+function tanuki(kit: Kit, size: number): Rig {
   const s = size / 1.7;
   kit
     .part('ball', 0, 0.55 * s, 0, 1.1 * s, 1.1 * s, 1.0 * s, C.tanuki)
-    .part('ball', 0, 0.5 * s, 0.3 * s, 0.75 * s, 0.8 * s, 0.55 * s, C.belly)
-    .part('ball', 0, 1.3 * s, 0.05 * s, 0.72 * s, 0.66 * s, 0.66 * s, C.tanuki)
-    .part('ball', 0, 1.24 * s, 0.36 * s, 0.32 * s, 0.24 * s, 0.24 * s, C.belly)
-    .part('ball', -0.27 * s, 1.62 * s, 0, 0.2 * s, 0.24 * s, 0.14 * s, C.tanuki)
-    .part('ball', 0.27 * s, 1.62 * s, 0, 0.2 * s, 0.24 * s, 0.14 * s, C.tanuki)
-    .part('cone', 0, 1.55 * s, 0, 1.1 * s, 0.32 * s, 1.1 * s, C.straw)
+    .part('ball', 0, 0.5 * s, 0.3 * s, 0.75 * s, 0.8 * s, 0.55 * s, C.belly);
+  const head = kit.rig(0, 1.02 * s, 0.05 * s);
+  kit.into(head, () =>
+    kit
+      .part('ball', 0, 1.3 * s, 0.05 * s, 0.72 * s, 0.66 * s, 0.66 * s, C.tanuki)
+      .part('ball', 0, 1.24 * s, 0.36 * s, 0.32 * s, 0.24 * s, 0.24 * s, C.belly)
+      .part('ball', -0.27 * s, 1.62 * s, 0, 0.2 * s, 0.24 * s, 0.14 * s, C.tanuki)
+      .part('ball', 0.27 * s, 1.62 * s, 0, 0.2 * s, 0.24 * s, 0.14 * s, C.tanuki)
+      .part('cone', 0, 1.55 * s, 0, 1.1 * s, 0.32 * s, 1.1 * s, C.straw),
+  );
+  kit
     .part('cylinder', 0.48 * s, 0.12 * s, 0.25 * s, 0.24 * s, 0.5 * s, 0.24 * s, C.washi)
     .part('box', 0, 0, 0, 1.2 * s, 0.12 * s, 1.1 * s, C.stoneDark);
+  return head;
 }
 
 function toro(kit: Kit): void {
@@ -608,8 +643,9 @@ function sampan(kit: Kit, rand: () => number): void {
 /**
  * A big trading junk, drawn in the kit frame: length along local X, bow towards +X, deck at
  * y 2.6. Three masts with fan-shaped battened sails, a high stern castle, painted bow eyes.
+ * Returns the rigs of the sails (turning on their mast) and of the pennant.
  */
-function junk(kit: Kit, quads: Quads): void {
+function junk(kit: Kit, quads: Quads): { sails: Rig[]; pennant: Rig } {
   const DECK = 2.6;
   kit
     // Hull: keel, body, deck, and painted wales along both sides.
@@ -668,8 +704,11 @@ function junk(kit: Kit, quads: Quads): void {
     { x: -3.4, h: 11, w: 5, sh: 7.5, color: C.washi },
   ];
   const PANELS = 5;
+  const sails: Rig[] = [];
   for (const { x, h, w, sh, color } of masts) {
     kit.part('cylinder', x, DECK, 0, 0.3, h, 0.3, C.darkWood);
+    const sail = kit.rig(x, 0, 0);
+    sails.push(sail);
     const bottom = DECK + h - sh - 0.5;
     const ph = sh / PANELS;
     /** Point of the sail plane, `a` metres along the sail from the mast. */
@@ -677,21 +716,24 @@ function junk(kit: Kit, quads: Quads): void {
       x + along[0]! * a + normal[0]! * depth,
       along[1]! * a + normal[1]! * depth,
     ];
-    for (let k = 0; k < PANELS; k++) {
-      const width = w * (0.78 + (0.22 * k) / (PANELS - 1));
-      // Front edge (luff) fixed 30 % ahead of the mast; the panel grows aft.
-      const [px, pz] = on(w * 0.3 - width / 2, -0.12);
-      kit.part('box', px, bottom + k * ph, pz, width, ph - 0.02, 0.1, color, { y: trim });
-      const [bx, bz] = on(w * 0.3 - width / 2, -0.04);
-      kit.part('box', bx, bottom + k * ph - 0.06, bz, width + 0.3, 0.12, 0.12, C.darkWood, {
-        y: trim,
-      });
-    }
-    const [tx, tz] = on(w * 0.3 - w / 2, -0.04);
-    kit.part('box', tx, bottom + sh - 0.06, tz, w + 0.3, 0.12, 0.12, C.darkWood, { y: trim });
+    kit.into(sail, () => {
+      for (let k = 0; k < PANELS; k++) {
+        const width = w * (0.78 + (0.22 * k) / (PANELS - 1));
+        // Front edge (luff) fixed 30 % ahead of the mast; the panel grows aft.
+        const [px, pz] = on(w * 0.3 - width / 2, -0.12);
+        kit.part('box', px, bottom + k * ph, pz, width, ph - 0.02, 0.1, color, { y: trim });
+        const [bx, bz] = on(w * 0.3 - width / 2, -0.04);
+        kit.part('box', bx, bottom + k * ph - 0.06, bz, width + 0.3, 0.12, 0.12, C.darkWood, {
+          y: trim,
+        });
+      }
+      const [tx, tz] = on(w * 0.3 - w / 2, -0.04);
+      kit.part('box', tx, bottom + sh - 0.06, tz, w + 0.3, 0.12, 0.12, C.darkWood, { y: trim });
+    });
     if (color === C.sailGreen) {
       // The kanji painted on the main sail.
       const [kx, kz] = on(w * 0.3 - (w * 0.89) / 2, -0.06);
+      sail.attach(quads, quads.size);
       quads.add(kit.matrix, SAIL, kx, bottom + sh / 2, kz, w * 0.6, w * 0.6, { y: trim });
     }
   }
@@ -701,7 +743,9 @@ function junk(kit: Kit, quads: Quads): void {
   rope(kit, 3.6, top, -8.8, DECK + 4.5);
   rope(kit, 7, DECK + 9, 13.2, 4.4);
   // Pennant flying from the main masthead.
-  kit.part('box', 3.6 + 1.2, top - 0.7, 0, 2.4, 0.6, 0.05, C.crimson);
+  const pennant = kit.rig(3.6, top - 0.4, 0);
+  kit.into(pennant, () => kit.part('box', 3.6 + 1.2, top - 0.7, 0, 2.4, 0.6, 0.05, C.crimson));
+  return { sails, pennant };
 }
 
 /** Straight line in the frame's XY plane (z = 0), from (x1, y1) to (x2, y2). */

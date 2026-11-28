@@ -3,6 +3,7 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   CircleGeometry,
+  Color,
   Euler,
   DoubleSide,
   Float32BufferAttribute,
@@ -16,6 +17,7 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
   type AtlasCell,
   type DecorContext,
@@ -28,6 +30,9 @@ import {
   polar,
   type Primitive,
   Quads,
+  type Rig,
+  Swarm,
+  unitBall,
   SLICE_INNER,
   SLICE_OUTER,
   washiTexture,
@@ -104,6 +109,8 @@ const C = {
   flameRed: '#f0462a',
   flameCore: '#ffd24a',
   ember: '#ffb04a',
+  smoke: '#c9c6c0',
+  smokeLight: '#e4e1db',
 } as const;
 
 /** Berry colours: Cheri, Pecha, Oran, Sitrus, Chesto. */
@@ -188,7 +195,14 @@ export function pokeCamp(ctx: DecorContext): Group {
 
   const camp = frame(campX, campZ, facing(A(CAMP_T)));
   kit.at(campX, 0.05, campZ, camp.rot);
-  campfire(kit);
+  const fire = campfire(kit);
+  // Smoke rising from the fire, carried a little to the side by the breeze.
+  const smokeFrom = new Vector3(0, 2.2, 0).applyMatrix4(kit.matrix);
+  const smoke = new Swarm(unitBall, Math.max(5, Math.round(9 * density)), false);
+  for (let i = 0; i < smoke.mesh.count; i++) {
+    smoke.color(i, new Color(i % 2 ? C.smoke : C.smokeLight));
+  }
+  group.add(smoke.mesh);
 
   /** Heading of an object at camp-local (x, z): towards the fire, turned towards us by `toView`. */
   const heading = (x: number, z: number, toView: number) => {
@@ -206,7 +220,7 @@ export function pokeCamp(ctx: DecorContext): Group {
 
   trainer(place(1.1, -2.8, 0.85), 1.3);
   squirtle(place(-1.5, -2.4, 0.6), 1.25);
-  charmander(place(-2.9, 0.2, 0.45), 1.25);
+  const tail = charmander(place(-2.9, 0.2, 0.45), 1.25);
   bulbasaur(place(2.8, 0.4, 0.45), 1.25);
 
   // A log to sit on, behind the fire.
@@ -300,6 +314,46 @@ export function pokeCamp(ctx: DecorContext): Group {
   group.add(...kit.build());
   const signs = quads.build();
   if (signs) group.add(signs);
+
+  animate(group, (time) => {
+    // Flames lick up and down, each on its own rhythm, and the whole fire crackles in brightness.
+    const flames = [...fire.flames, ...tail];
+    flames.forEach((flame, i) => {
+      const lick = Math.sin(time * (9 + i * 1.7) + i * 2.1) * 0.5 + Math.sin(time * 15.3 + i) * 0.5;
+      flame.scale.set(1 - lick * 0.08, 1 + lick * 0.22, 1 - lick * 0.08);
+      flame.rotation.z = 0.08 * Math.sin(time * 5.1 + i * 1.3);
+      flame.update();
+      flame.setBrightness(0.9 + 0.18 * Math.sin(time * 23 + i * 3.7) * Math.sin(time * 7.7 + i));
+    });
+    // Embers: sparks shooting up from the logs, fading out as they go.
+    fire.embers.forEach((ember, i) => {
+      const life = 1.3 + i * 0.25;
+      const u = ((time + i * 0.47) % life) / life;
+      ember.position.set(
+        0.4 * Math.sin(u * 5 + i * 2) * u,
+        -1.4 + u * 2.6,
+        0.25 * Math.cos(u * 4 + i) * u,
+      );
+      ember.scale.setScalar(Math.max(1e-3, Math.min(1, u * 6) * (1 - u) * 1.4));
+      ember.update();
+    });
+    // Smoke puffs: rise, swell and drift with the breeze, then thin out.
+    const n = smoke.mesh.count;
+    for (let i = 0; i < n; i++) {
+      const life = 5;
+      const u = ((time + (i * life) / n) % life) / life;
+      const drift = u * u * 3.2;
+      smoke.set(
+        i,
+        smokeFrom.x + drift + Math.sin(u * 6 + i) * 0.25,
+        smokeFrom.y + u * 7.5,
+        smokeFrom.z + Math.cos(u * 5 + i * 1.7) * 0.25,
+        (0.35 + u * 1.5) * Math.min(1, u * 5) * (1 - u ** 3),
+        i,
+      );
+    }
+    smoke.commit();
+  });
   return group;
 }
 
@@ -401,7 +455,7 @@ function scaled(kit: Kit) {
         rotation,
       );
     };
-    return { part, bone, seg };
+    return { part, bone, seg, kit };
   };
 }
 
@@ -409,7 +463,8 @@ type Scaled = ReturnType<typeof scaled>;
 
 const UP = new Vector3(0, 1, 0);
 
-function campfire(kit: Kit): void {
+/** Returns the rigs of the flames (pivoting at their base) and of the embers. */
+function campfire(kit: Kit): { flames: Rig[]; embers: Rig[] } {
   // Ash bed and a ring of stones.
   kit.part('cylinder', 0, 0, 0, 2.1, 0.05, 2.1, C.ash);
   for (let i = 0, n = 10; i < n; i++) {
@@ -432,19 +487,31 @@ function campfire(kit: Kit): void {
     limb(kit, [Math.cos(a) * 0.95, 0.08, Math.sin(a) * 0.95], [0, 1.0, 0], 0.17, C.log);
   }
   // Flames: an orange body, red tongues on the sides and a yellow core peeking out in front.
-  kit
-    .part('glowCone', 0, 0.1, 0, 1.05, 1.9, 1.05, C.flame)
-    .part('glowCone', 0.32, 0.1, -0.12, 0.6, 1.25, 0.6, C.flameRed, { z: -0.18 })
-    .part('glowCone', -0.34, 0.1, 0.05, 0.62, 1.4, 0.62, C.flameRed, { z: 0.2 })
-    .part('glowCone', 0.05, 0.1, 0.32, 0.6, 1.3, 0.6, C.flameCore)
-    .part('glowCone', -0.12, 0.1, 0.42, 0.34, 0.8, 0.34, C.flameCore, { x: 0.15 });
-  for (const [x, y, z] of [
-    [0.3, 2.3, 0.1],
-    [-0.25, 2.6, -0.1],
-    [0.05, 2.95, 0.15],
-  ] as const) {
-    kit.part('glow', x, y, z, 0.12, 0.12, 0.12, C.ember);
-  }
+  const flames = (
+    [
+      [0, 0, 1.05, 1.9, C.flame, {}],
+      [0.32, -0.12, 0.6, 1.25, C.flameRed, { z: -0.18 }],
+      [-0.34, 0.05, 0.62, 1.4, C.flameRed, { z: 0.2 }],
+      [0.05, 0.32, 0.6, 1.3, C.flameCore, {}],
+      [-0.12, 0.42, 0.34, 0.8, C.flameCore, { x: 0.15 }],
+    ] as const
+  ).map(([x, z, w, h, color, rotation]) => {
+    const flame = kit.rig(x, 0.1, z);
+    kit.into(flame, () => kit.part('glowCone', x, 0.1, z, w, h, w, color, rotation));
+    return flame;
+  });
+  const embers = (
+    [
+      [0.3, 2.3, 0.1],
+      [-0.25, 2.6, -0.1],
+      [0.05, 2.95, 0.15],
+    ] as const
+  ).map(([x, y, z]) => {
+    const ember = kit.rig(x, y, z);
+    kit.into(ember, () => kit.part('glow', x, y, z, 0.12, 0.12, 0.12, C.ember));
+    return ember;
+  });
+  return { flames, embers };
 }
 
 /** The trainer from the first games, facing +Z, a Poké Ball above his right hand. */
@@ -525,8 +592,9 @@ function eyes(
   }
 }
 
-function charmander(at: Scaled, s: number): void {
-  const { part, seg } = at(s);
+/** Returns the rigs of the flame at the tip of its tail. */
+function charmander(at: Scaled, s: number): Rig[] {
+  const { part, seg, kit } = at(s);
   for (const side of [-1, 1]) {
     // One stubby leg each side, sunk into the body, and arms reaching out from it.
     part('ball', 0.14 * side, 0.16, 0.04, 0.26, 0.32, 0.32, C.charmander);
@@ -543,8 +611,12 @@ function charmander(at: Scaled, s: number): void {
   // Tail sweeping to the side and up, a flame at its tip.
   seg([0, 0.3, -0.18], [0.18, 0.28, -0.5], 0.17, C.charmander);
   seg([0.18, 0.28, -0.5], [0.34, 0.5, -0.62], 0.13, C.charmander);
-  part('glowCone', 0.36, 0.52, -0.64, 0.24, 0.5, 0.24, C.flame);
-  part('glowCone', 0.36, 0.52, -0.58, 0.14, 0.32, 0.14, C.flameCore);
+  const flame = kit.rig(0.36 * s, 0.52 * s, -0.62 * s);
+  kit.into(flame, () => {
+    part('glowCone', 0.36, 0.52, -0.64, 0.24, 0.5, 0.24, C.flame);
+    part('glowCone', 0.36, 0.52, -0.58, 0.14, 0.32, 0.14, C.flameCore);
+  });
+  return [flame];
 }
 
 function squirtle(at: Scaled, s: number): void {

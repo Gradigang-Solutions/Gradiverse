@@ -18,6 +18,7 @@ import {
 } from 'three';
 import {
   accentMaterial,
+  animate,
   arc,
   type AtlasCell,
   type DecorContext,
@@ -25,7 +26,9 @@ import {
   Kit,
   limb,
   polar,
+  popCycle,
   Quads,
+  type Rig,
   SLICE_INNER,
   SLICE_OUTER,
   washiTexture,
@@ -56,6 +59,7 @@ const C = {
   paper: '#faf6ef',
   trail: '#e8a87c',
   compass: '#e8a4b8',
+  needle: '#d9576a',
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -223,20 +227,20 @@ const RELIEF: { chain: LonLat[]; width: number; height: number; snow?: boolean; 
 
 /** Pins: a photo of a clue at a place. `lean` fans out pins standing close together (metres). */
 // prettier-ignore
-const PINS: { at: LonLat; photo: Photo; lean?: number; tall?: number }[] = [
+const PINS: { at: LonLat; photo: Photo; lean?: number; tall?: number; pops?: boolean }[] = [
   // Indonesia: three islands, three roofs.
   { at: [100.4, -0.9], photo: 'minang', lean: -0.75, tall: 1.25 },
   { at: [110.4, -7.6], photo: 'joglo', tall: 0.9 },
   { at: [119.9, -3], photo: 'toraja', lean: 0.75, tall: 1.2 },
-  { at: [-100, 38], photo: 'road' },
+  { at: [-100, 38], photo: 'road', pops: true },
   { at: [139.5, 36], photo: 'pole' },
   { at: [2.3, 46.8], photo: 'bollard' },
   { at: [-50, -12], photo: 'soil' },
-  { at: [37.5, 0.5], photo: 'savanna' },
+  { at: [37.5, 0.5], photo: 'savanna', pops: true },
   { at: [38, 56], photo: 'birch' },
-  { at: [133, -24], photo: 'outback' },
+  { at: [133, -24], photo: 'outback', pops: true },
   { at: [-1.5, 7.5], photo: 'car' },
-  { at: [9, 61.5], photo: 'fjord' },
+  { at: [9, 61.5], photo: 'fjord', pops: true },
 ];
 
 /** The landmark pin, planted in the Kazakh steppe; the compass rose, in the South Atlantic. */
@@ -317,7 +321,9 @@ export function metaMap(ctx: DecorContext): Group {
   const position = new Vector3();
   const quaternion = new Quaternion();
   const ONE = new Vector3(1, 1, 1);
-  for (const { at, photo, lean = 0, tall = 1 } of PINS) {
+  /** Pins that come and go, as guesses being placed and taken back. */
+  const popping: Rig[] = [];
+  for (const { at, photo, lean = 0, tall = 1, pops } of PINS) {
     const [x, z] = project(at, half);
     const r = Math.sqrt(x * x + z * z);
     const angle = Math.atan2(x, -z);
@@ -328,10 +334,15 @@ export function metaMap(ctx: DecorContext): Group {
     const hx = x + Math.cos(angle) * lean * s;
     const hz = z + Math.sin(angle) * lean * s;
     const ground: [number, number, number] = [x, LAND_TOP, z];
-    kit.at(0, 0, 0);
-    limb(kit, ground, [hx, top - radius * 0.6, hz], 0.06 * s, C.ink);
     kit.at(x, LAND_TOP, z);
-    kit.part('ball', 0, 0, 0, 0.2 * s, 0.1 * s, 0.2 * s, C.trail);
+    const rig = kit.rig();
+    kit.into(rig, () => {
+      kit.at(0, 0, 0);
+      limb(kit, ground, [hx, top - radius * 0.6, hz], 0.06 * s, C.ink);
+      kit.at(x, LAND_TOP, z);
+      kit.part('ball', 0, 0, 0, 0.2 * s, 0.1 * s, 0.2 * s, C.trail);
+    });
+    if (pops) popping.push(rig.attach(photos, photos.size));
     // The photo faces the viewer, tilted back towards the camera above.
     const tilt = -Math.atan2(EYE - top, r) * 0.8;
     position.set(hx, top, hz);
@@ -369,6 +380,7 @@ export function metaMap(ctx: DecorContext): Group {
     frameMatrix.compose(position, quaternion, ONE);
     flat.add(frameMatrix, COMPASS_CELL, 0, 0, 0, 4.4, 4.4, { x: -Math.PI / 2 });
   }
+  const needle = compassNeedle(kit, project(COMPASS, half));
 
   group.add(...kit.build());
   for (const [quads, unlit] of [
@@ -381,7 +393,49 @@ export function metaMap(ctx: DecorContext): Group {
     material.alphaTest = 0.5;
     group.add(mesh);
   }
+
+  const timings = popping.map(() => ({
+    shown: between(5, 9),
+    hidden: between(1.5, 3.5),
+    phase: between(0, 9),
+  }));
+  animate(group, (time) => {
+    // The needle looks for the north: now and then it is knocked off, swings and settles.
+    const period = 9;
+    const k = Math.floor(time / period);
+    const tau = time - k * period;
+    const noise = Math.sin(k * 78.233) * 43758.5453;
+    const amplitude = (0.8 + 0.8 * (noise - Math.floor(noise))) * (k % 2 ? 1 : -1);
+    needle.rotation.y =
+      amplitude * Math.exp(-0.55 * tau) * Math.sin(2.4 * tau) + 0.025 * Math.sin(time * 9.1);
+    needle.update();
+    // Popping pins drop in (slight bounce), stay a while, then shrink back into the map.
+    popping.forEach((pin, i) => {
+      const { shown, hidden, phase } = timings[i]!;
+      const scale = popCycle(time, shown, hidden, phase);
+      pin.scale.setScalar(Math.max(scale, 1e-3));
+      pin.position.y = (1 - Math.min(scale, 1)) * 1.5;
+      pin.update();
+    });
+  });
   return group;
+}
+
+/** A compass needle on a post above the rose: red half north (away from the viewer). */
+function compassNeedle(kit: Kit, [x, z]: Point): Rig {
+  const angle = Math.atan2(x, -z);
+  kit.at(x, 0.06, z, facing(angle));
+  kit
+    .part('cylinder', 0, 0, 0, 0.16, 0.34, 0.16, C.ink)
+    .part('cylinder', 0, 0, 0, 0.7, 0.04, 0.7, C.white);
+  const needle = kit.rig();
+  kit.into(needle, () =>
+    kit
+      .part('cone', 0, 0.38, 0, 0.42, 1.6, 0.1, C.needle, { x: -Math.PI / 2 })
+      .part('cone', 0, 0.38, 0, 0.42, 1.6, 0.1, C.paper, { x: Math.PI / 2 })
+      .part('ball', 0, 0.38, 0, 0.18, 0.16, 0.18, C.ink),
+  );
+  return needle;
 }
 
 const UP = new Vector3(0, 1, 0);

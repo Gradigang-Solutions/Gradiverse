@@ -71,6 +71,9 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   `SLICE_OUTER` (the rim ignores the fog so the outline stays readable on the horizon).
 - Behind it, a **clear blue sky** with a few white low-poly clouds; they turn slowly with
   the disc (parallax) and drift on their own (no drift with reduced motion).
+- Each slice has a few **small looping animations** tied to its project (sails in the wind,
+  turning tape reels, a playing equalizer, a compass needle looking for north, a crackling
+  fire, a hopping audience…). Only visible slices animate; none with reduced motion.
 - It does not have to be a true disc. **A slice has a fixed angular size** (`ZONE_ANGLE`);
   adding projects never shrinks the existing slices. Slices are placed relative to the current
   position (a "virtual" disc), so any number of projects works.
@@ -84,7 +87,10 @@ Smoothness is the priority — the rotation must never stutter.
 - **Progressive loading**: a slice's decor is built lazily, at most one per frame, when it comes
   close to the view, then rises into place. Heavy decors (GLB) will load the same way.
 - **Quality tiers** (`src/scene/quality.ts`): weaker devices get fewer props, a lower pixel
-  ratio and no MSAA; the pixel ratio also adapts at runtime if frames get slow.
+  ratio and no MSAA; the pixel ratio also adapts at runtime if frames get slow. If frames
+  stay below ~27 fps once it is at 1, the decor animations stop (they freeze in place);
+  `?motion=off` turns them off from the start.
+- **Decor animations** rewrite instances in place (`Rig` in `kit.ts`): no extra draw call.
 - Shared geometries/materials, `InstancedMesh` for repeated props, no per-frame allocations.
   The rest of the three.js budget is in the `add-portfolio-item` skill.
 
@@ -98,7 +104,8 @@ src/scene/
   Cursor.ts       viewfinder cursor (SVG overlay, spring-driven corners, frames the front card)
   World.ts        virtual disc: slices placement, visibility culling, lazy build
   decors/         one builder per `scene.decor` value
-    kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers
+    kit.ts        shared primitives, Kit (instanced composite props), Quads, ground helpers,
+                  animation tools (Rig: moving parts inside the instances, Swarm: particles)
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
