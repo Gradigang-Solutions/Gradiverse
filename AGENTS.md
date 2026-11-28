@@ -106,10 +106,9 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `poke-camp`, a sunny meadow with a campfire) and **MetaMap** (bespoke decor
 `meta-map`, a pastel world map with photo pins), **Twitch Party** (bespoke decor
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
-`kringel-shop`, an analog lo-fi music shop on a parquet floor). Their cards show a screenshot of the live site. The other 5 entries are placeholders (`tags` contain
-`placeholder`) whose cards fall back to a generated art, and placeholder decors are generic low-poly primitives. Next steps: real
-projects replacing the placeholders, tuning of the camera and ring,
-loading/unloading of far slices when the project count grows.
+`kringel-shop`, an analog lo-fi music shop on a parquet floor). Their cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+stay available for a project without a bespoke decor yet. Next steps: more real projects,
+tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 
 ## Conventions
 
