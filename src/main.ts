@@ -16,15 +16,12 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 if (hasWebGL2()) {
   const { Experience } = await import('./scene/Experience.ts');
   document.body.classList.add('has-webgl');
-  const hint = document.querySelector<HTMLElement>('#hint')!;
-  hint.hidden = false;
   const experience = new Experience(canvas, projects, {
     onOpen: (id) => {
       const project = projects.find((p) => p.id === id);
       if (project) window.open(project.url, '_blank', 'noopener,noreferrer');
     },
     onFocus: setCurrentProject,
-    onInteract: () => hint.classList.add('is-gone'),
   });
   renderProjectList(projects, (id) => experience.select(id));
 } else {
