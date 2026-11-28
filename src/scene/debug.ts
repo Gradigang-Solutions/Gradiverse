@@ -8,7 +8,7 @@ export async function setupDebug(renderer: WebGLRenderer) {
   ]);
   const stats = new Stats({ trackGPU: true, horizontal: false });
   stats.init(renderer);
-  // Top-center, out of the way of the brand (top-left) and lil-gui (top-right).
+  // Top-center, out of the way of lil-gui (top-right).
   Object.assign(stats.dom.style, { left: '50%', transform: 'translateX(-50%)' });
   document.body.append(stats.dom);
 
