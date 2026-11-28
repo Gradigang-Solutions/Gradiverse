@@ -10,7 +10,8 @@
   "tags": ["music", "blind-test", "multiplayer", "quiz"],
   "featured": true,
   "media": {
-    "cover": "projects/melomatch/cover.webp"
+    "cover": "projects/melomatch/cover.webp",
+    "coverMobile": "projects/melomatch/cover-mobile.webp"
   },
   "scene": {
     "accent": "#c8f542",

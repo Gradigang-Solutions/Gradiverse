@@ -10,7 +10,8 @@
   "tags": ["japanese", "language", "multiplayer", "education"],
   "featured": true,
   "media": {
-    "cover": "projects/kanji-battle/cover.webp"
+    "cover": "projects/kanji-battle/cover.webp",
+    "coverMobile": "projects/kanji-battle/cover-mobile.webp"
   },
   "scene": {
     "accent": "#ff6b4a",

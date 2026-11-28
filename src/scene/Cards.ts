@@ -14,21 +14,66 @@ import type { Project } from '../data/schema.ts';
 import { clamp, type Carousel } from './Carousel.ts';
 import { seededRandom } from './random.ts';
 
+/** Card width in world units, the same in both formats (only the height changes). */
 export const CARD_WIDTH = 4;
-export const CARD_HEIGHT = CARD_WIDTH * (9 / 16);
-/** Logical size of the card art: drawing code uses these units, whatever the texture size. */
-const ART_WIDTH = 1024;
-const ART_HEIGHT = 576;
 /** Maximum hover tilt of a card, in radians, when the pointer is on its edge. */
 const HOVER_TILT = 0.07;
-/**
- * Radii of the dark arc's edge, an ellipse centred on the top-right corner, relative to the
- * card width / height: it starts on the top edge near the left and lands on the right edge
- * about three quarters down (see drawCard).
- */
-const ARC_RADII = [0.87, 0.72] as const;
-/** Fade across the arc's edge, in multiples of ARC_RADII: [clear, dark]. */
+/** Fade across the arc's edge, in multiples of the arc radii: [clear, dark]. */
 const ARC_FADE = [0.68, 1.3] as const;
+
+/**
+ * Landscape cards (16:9 screenshot) on wide screens; portrait "posters" (3:4, phone
+ * screenshot) on tall screens, where a 16:9 card would be tiny and its text unreadable.
+ */
+export type CardFormat = 'landscape' | 'portrait';
+
+interface FormatSpec {
+  /** Height / width of the card. */
+  ratio: number;
+  /** Logical size of the card art: drawing code uses these units, whatever the texture size. */
+  art: readonly [number, number];
+  /**
+   * Radii of the dark arc's edge, an ellipse centred on the top-right corner, relative to the
+   * card width / height: it starts on the top edge near the left and lands on the right edge
+   * about three quarters down (see drawCard).
+   */
+  arc: readonly [number, number];
+  /** Text block, bottom-left, in art units. */
+  text: {
+    left: number;
+    bottom: number;
+    maxWidth: number;
+    title: number;
+    tagline: number;
+    leading: number;
+    lines: number;
+  };
+}
+
+const FORMATS: Record<CardFormat, FormatSpec> = {
+  landscape: {
+    ratio: 9 / 16,
+    art: [1024, 576],
+    arc: [0.87, 0.72],
+    text: { left: 48, bottom: 52, maxWidth: 0.56, title: 68, tagline: 28, leading: 38, lines: 2 },
+  },
+  portrait: {
+    ratio: 4 / 3,
+    art: [768, 1024],
+    // Phone screenshots are text-heavy: the shade climbs higher, so it does not show through.
+    arc: [1.1, 0.54],
+    // Seen at ~300 px wide: the title lands around 32 px on screen, the tagline around 15 px.
+    text: { left: 44, bottom: 60, maxWidth: 0.86, title: 82, tagline: 38, leading: 50, lines: 3 },
+  },
+};
+
+/**
+ * Width of the card textures for a front card `screenWidth` device pixels wide (hover makes it
+ * ~8 % bigger), rounded up to a 256 px step, between 768 and 2048.
+ */
+export function cardTextureWidth(screenWidth: number): number {
+  return Math.min(2048, Math.max(768, Math.ceil((screenWidth * 1.1) / 256) * 256));
+}
 
 export interface CardLayout {
   /** Distance from the camera to the card ring. */
@@ -98,6 +143,12 @@ const fragmentShader = /* glsl */ `
 
 type CardMesh = Mesh<PlaneGeometry, ShaderMaterial>;
 
+interface Card {
+  project: Project;
+  mesh: CardMesh;
+  canvas: HTMLCanvasElement;
+}
+
 const corner = new Vector3();
 
 /**
@@ -107,10 +158,16 @@ const corner = new Vector3();
 export class Cards {
   readonly group = new Group();
   private readonly ring = new Group();
-  private readonly geometry = new PlaneGeometry(CARD_WIDTH, CARD_HEIGHT, 24, 12);
+  private geometry: PlaneGeometry;
+  private format: CardFormat = 'landscape';
+  private textureWidth = 0;
   private readonly bend = { value: 0 };
   private readonly curve = { value: 0.04 };
+  private readonly cards: Card[] = [];
   private readonly meshes: CardMesh[] = [];
+  /** Decoded screenshots by path, shared between formats. */
+  private readonly images = new Map<string, Promise<HTMLImageElement>>();
+  private anisotropy: number;
   private layout: CardLayout = {
     radius: 5,
     gap: 1.06,
@@ -122,39 +179,19 @@ export class Cards {
   /** Pointer position on the hovered card, -1..1 from its centre (x right, y up). */
   private readonly hoverPoint = new Vector2();
 
-  /**
-   * @param textureWidth width of the card textures in pixels: match the front card's size on
-   *   screen in device pixels, or the text gets upscaled and blurry.
-   */
-  constructor(projects: Project[], anisotropy: number, textureWidth: number) {
+  constructor(projects: Project[], anisotropy: number) {
+    this.anisotropy = anisotropy;
+    this.geometry = createGeometry(this.format);
     this.group.add(this.ring);
     projects.forEach((project, index) => {
-      const scale = textureWidth / ART_WIDTH;
-      const canvas = document.createElement('canvas');
-      drawCard(canvas, project, scale, null);
-      const map = new CanvasTexture(canvas);
-      map.colorSpace = SRGBColorSpace;
-      map.anisotropy = anisotropy;
-      // The screenshot streams in: show the placeholder art until it is decoded.
-      if (project.media.cover) {
-        const image = new Image();
-        image.src = import.meta.env.BASE_URL + project.media.cover;
-        image
-          .decode()
-          .then(() => {
-            drawCard(canvas, project, scale, image);
-            map.needsUpdate = true;
-          })
-          .catch(() => {});
-      }
       const material = new ShaderMaterial({
         vertexShader,
         fragmentShader,
         transparent: true,
         toneMapped: false,
         uniforms: {
-          uMap: { value: map },
-          uSize: { value: [CARD_WIDTH, CARD_HEIGHT] },
+          uMap: { value: null },
+          uSize: { value: [CARD_WIDTH, CARD_WIDTH * FORMATS[this.format].ratio] },
           uGlare: { value: 0 },
           uFocus: { value: 0 },
           uOpacity: { value: 1 },
@@ -170,8 +207,69 @@ export class Cards {
       mesh.rotation.order = 'YXZ';
       mesh.renderOrder = 10;
       this.meshes.push(mesh);
+      this.cards.push({ project, mesh, canvas: document.createElement('canvas') });
       this.ring.add(mesh);
     });
+  }
+
+  /** Card height in world units, for the current format. */
+  get height(): number {
+    return CARD_WIDTH * FORMATS[this.format].ratio;
+  }
+
+  /**
+   * Switch the card shape and (re)draw the textures. Cheap when nothing changes, so it can be
+   * called on every resize.
+   * @param textureWidth width of the card textures in pixels: match the front card's size on
+   *   screen in device pixels, or the text gets upscaled and blurry (see cardTextureWidth).
+   */
+  setFormat(format: CardFormat, textureWidth: number): void {
+    // Textures only grow: shrinking the window must not trigger a redraw.
+    if (format === this.format && textureWidth <= this.textureWidth) return;
+    if (format !== this.format) {
+      this.format = format;
+      this.geometry.dispose();
+      this.geometry = createGeometry(format);
+    }
+    this.textureWidth = textureWidth;
+    const spec = FORMATS[format];
+    const scale = this.textureWidth / spec.art[0];
+    for (const card of this.cards) {
+      const { mesh, project } = card;
+      mesh.geometry = this.geometry;
+      const uniforms = mesh.material.uniforms;
+      uniforms.uSize!.value = [CARD_WIDTH, this.height];
+      // A new canvas each time: a texture cannot change size once uploaded.
+      const canvas = document.createElement('canvas');
+      card.canvas = canvas;
+      drawCard(canvas, project, spec, scale, null);
+      const map = new CanvasTexture(canvas);
+      map.colorSpace = SRGBColorSpace;
+      map.anisotropy = this.anisotropy;
+      (uniforms.uMap!.value as CanvasTexture | null)?.dispose();
+      uniforms.uMap!.value = map;
+      // The screenshot streams in: show the placeholder art until it is decoded.
+      const cover = coverFor(project, format);
+      if (!cover) continue;
+      this.loadImage(cover)
+        .then((image) => {
+          if (card.canvas !== canvas) return; // the format changed meanwhile
+          drawCard(canvas, project, spec, scale, image);
+          map.needsUpdate = true;
+        })
+        .catch(() => {});
+    }
+  }
+
+  private loadImage(path: string): Promise<HTMLImageElement> {
+    let promise = this.images.get(path);
+    if (!promise) {
+      const image = new Image();
+      image.src = import.meta.env.BASE_URL + path;
+      promise = image.decode().then(() => image);
+      this.images.set(path, promise);
+    }
+    return promise;
   }
 
   get pickables(): Object3D[] {
@@ -252,7 +350,7 @@ export class Cards {
     const mesh = this.meshes[index];
     if (!mesh?.visible) return false;
     const w = CARD_WIDTH / 2;
-    const h = CARD_HEIGHT / 2;
+    const h = this.height / 2;
     for (let i = 0; i < 4; i++) {
       const x = i === 0 || i === 3 ? -1 : 1;
       const y = i < 2 ? 1 : -1;
@@ -272,10 +370,22 @@ export class Cards {
   dispose(): void {
     this.geometry.dispose();
     for (const mesh of this.meshes) {
-      (mesh.material.uniforms.uMap!.value as CanvasTexture).dispose();
+      (mesh.material.uniforms.uMap!.value as CanvasTexture | null)?.dispose();
       mesh.material.dispose();
     }
   }
+}
+
+function createGeometry(format: CardFormat): PlaneGeometry {
+  const ratio = FORMATS[format].ratio;
+  // Enough segments along both axes for the bend shader, whatever the shape.
+  return new PlaneGeometry(CARD_WIDTH, CARD_WIDTH * ratio, 24, Math.round(24 * ratio));
+}
+
+/** Portrait cards prefer the phone screenshot; both formats fall back to the other one. */
+function coverFor(project: Project, format: CardFormat): string | undefined {
+  const { cover, coverMobile } = project.media;
+  return format === 'portrait' ? (coverMobile ?? cover) : (cover ?? coverMobile);
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -291,16 +401,16 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 function drawCard(
   canvas: HTMLCanvasElement,
   project: Project,
+  spec: FormatSpec,
   scale: number,
   cover: HTMLImageElement | null,
 ): void {
-  canvas.width = Math.round(ART_WIDTH * scale);
-  canvas.height = Math.round(ART_HEIGHT * scale);
+  const [w, h] = spec.art;
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext('2d')!;
   // Draw in logical units; the canvas resolution only changes the sharpness.
   ctx.scale(scale, scale);
-  const w = ART_WIDTH;
-  const h = ART_HEIGHT;
 
   if (cover) drawCover(ctx, cover, w, h);
   else drawKeyArt(ctx, project, w, h);
@@ -316,39 +426,40 @@ function drawCard(
   vctx.filter = 'none';
   vctx.scale(scale, scale);
   vctx.globalCompositeOperation = 'destination-in';
-  fillArc(vctx, w, h, 1, 1);
+  fillArc(vctx, w, h, spec.arc, 1, 1);
   ctx.drawImage(vivid, 0, 0, w, h);
 
   // The arc: clear inside the ellipse and black outside, so the shade wraps the left and bottom
   // edges and leaves most of the screenshot visible.
-  fillArc(ctx, w, h, 0.9, 0.96);
+  fillArc(ctx, w, h, spec.arc, 0.9, 0.96);
 
-  // Text block, bottom-left: title and one line (wrapped on two lines at most).
-  const left = 48;
-  const maxWidth = w * 0.56;
+  // Text block, bottom-left: title and one line (wrapped on a few lines at most).
+  const text = spec.text;
+  const left = text.left;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 12;
-  ctx.font = '500 28px Inter, system-ui, sans-serif';
-  const lines = wrapText(ctx, project.tagline, maxWidth).slice(0, 2);
-  const taglineTop = h - 52 - (lines.length - 1) * 38;
-  const titleBase = taglineTop - 54;
+  ctx.font = `500 ${text.tagline}px Inter, system-ui, sans-serif`;
+  const lines = wrapText(ctx, project.tagline, w * text.maxWidth).slice(0, text.lines);
+  const taglineTop = h - text.bottom - (lines.length - 1) * text.leading;
+  const titleBase = taglineTop - text.title * 0.8;
   ctx.fillStyle = 'rgba(232,236,244,0.82)';
-  lines.forEach((line, i) => ctx.fillText(line, left, taglineTop + i * 38));
+  lines.forEach((line, i) => ctx.fillText(line, left, taglineTop + i * text.leading));
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 68px Inter, system-ui, sans-serif';
+  ctx.font = `800 ${text.title}px Inter, system-ui, sans-serif`;
   ctx.fillText(project.name, left, titleBase, w - left * 2);
 }
 
 /**
- * Fill the card with the arc's black ramp: transparent inside the ellipse (ARC_RADII, centred on
+ * Fill the card with the arc's black ramp: transparent inside the ellipse (`radii`, centred on
  * the top-right corner), eased up to `edge` across ARC_FADE, then `beyond` towards the corners.
  */
 function fillArc(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  radii: readonly [number, number],
   edge: number,
   beyond: number,
 ) {
@@ -364,9 +475,9 @@ function fillArc(
   ramp.addColorStop(1, `rgba(0,0,0,${beyond})`);
   ctx.save();
   ctx.translate(w, 0);
-  ctx.scale(w * ARC_RADII[0], h * ARC_RADII[1]);
+  ctx.scale(w * radii[0], h * radii[1]);
   ctx.fillStyle = ramp;
-  ctx.fillRect(-1 / ARC_RADII[0], 0, 1 / ARC_RADII[0], 1 / ARC_RADII[1]);
+  ctx.fillRect(-1 / radii[0], 0, 1 / radii[0], 1 / radii[1]);
   ctx.restore();
 }
 
