@@ -25,8 +25,10 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
 - The ring is **tilted** for style: cards enter from the **top-right** of the screen and leave
   through the **bottom-left** (and the opposite way when rotating backwards).
 - Interaction: **grab and drag** (mouse/touch) along that tilted direction, with an ultra-smooth
-  eased rotation, inertia on release, and snapping to the nearest card. Wheel and arrow keys
-  also rotate. Rotation works in both directions and **loops** forever.
+  spring-eased rotation that moves **one card at a time**: the ring only follows the pull a
+  little (rubber band) until the gesture crosses a threshold, then glides to the next card; a
+  long drag walks card after card, a quick flick takes one step. Wheel and arrow keys also
+  step (one step per wheel/trackpad gesture). Rotation works in both directions and **loops** forever.
 - Cards **deform with speed** (bend / shear in the vertex shader) to sell the motion, and relax
   back to flat when the carousel settles.
 - Cards have **sharp corners and no border**, with a very slight resting fold (edges towards
@@ -79,7 +81,7 @@ Smoothness is the priority — the rotation must never stutter.
 ```
 src/scene/
   Experience.ts   renderer, camera rig, input (drag / wheel / keys), main loop
-  Carousel.ts     rotation model: target/current position, inertia, snapping, looping
+  Carousel.ts     rotation model: step-by-step (threshold + rubber-band pull), spring easing, looping
   Cards.ts        card ring (canvas textures: screenshot + arc + text; bend shader), parented to the camera
   World.ts        virtual disc: slices placement, visibility culling, lazy build
   decors/         one builder per `scene.decor` value
