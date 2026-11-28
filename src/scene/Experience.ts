@@ -53,7 +53,11 @@ const DRAG_THRESHOLD = 6;
 export class Experience {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(55, 1, 0.1, 800);
+  /**
+   * Near plane at 1 m: nothing is drawn closer (the card ring is ~5 m away at the least), and
+   * depth precision scales with it, so thin layers far down on the disc do not z-fight.
+   */
+  private readonly camera = new PerspectiveCamera(55, 1, 1, 800);
   private readonly clock = new Clock();
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2(Number.POSITIVE_INFINITY, 0);

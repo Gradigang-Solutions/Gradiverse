@@ -475,7 +475,8 @@ function stage(kit: Kit): void {
       const y = level * 2.45;
       kit.part('box', x, y, 1.6, 3.0, 2.4, 2.2, C.speaker);
       kit.part('cylinder', x, y + 1.2, 2.72, 1.6, 0.06, 1.6, C.driver, { x: Math.PI / 2 });
-      kit.part('glowCylinder', x, y + 1.2, 2.74, 0.5, 0.04, 0.5, C.lightPurple, { x: Math.PI / 2 });
+      // Its face stands proud of the driver's (2.78), so the two do not z-fight.
+      kit.part('glowCylinder', x, y + 1.2, 2.74, 0.5, 0.06, 0.5, C.lightPurple, { x: Math.PI / 2 });
     }
   }
 }
@@ -579,7 +580,8 @@ function blanket(kit: Kit): void {
       if ((i + j) % 2) continue;
       const x = -w / 2 + (i + 0.5) * (w / n);
       const z = -d / 2 + (j + 0.5) * (d / m);
-      kit.part('box', x, 0.005, z, w / n, 0.04, d / m, C.purple);
+      // 1.5 cm proud of the gold base and a hair narrower, so no face is flush with it.
+      kit.part('box', x, 0.015, z, w / n - 0.004, 0.04, d / m - 0.004, C.purple);
     }
   }
 }

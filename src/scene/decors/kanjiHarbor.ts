@@ -178,7 +178,8 @@ export function kanjiHarbor(ctx: DecorContext): Group {
 
   // Wooden pier on posts, a sampan moored alongside.
   kit.at(...plaza.xyz(0, 0, QUAY_Y), plaza.rot);
-  kit.part('box', 0, -0.25, -4.6, 3.2, 0.25, 9.6, C.wood);
+  // Its top stands 2 cm above the quay it rests on, so the two do not z-fight.
+  kit.part('box', 0, -0.23, -4.6, 3.2, 0.25, 9.6, C.wood);
   for (const z of [-2, -5, -8.5]) {
     for (const x of [-1.4, 1.4]) {
       kit.part('cylinder', x, WATER_Y - QUAY_Y - 0.2, z, 0.3, QUAY_Y - WATER_Y, 0.3, C.darkWood);
@@ -466,9 +467,21 @@ function stall(kit: Kit, side: -1 | 1): void {
   const stripes = 7;
   for (let i = 0; i < stripes; i++) {
     const x = -w / 2 + (w / stripes) * (i + 0.5);
-    kit.part('box', x, 2.75, 0.15, w / stripes + 0.01, 0.1, d + 1.1, i % 2 ? C.washi : C.crimson, {
-      x: slope,
-    });
+    // Stripes overlap by 1 cm: the cream ones are a touch thicker, so the seams do not z-fight.
+    const thick = i % 2 ? 0.12 : 0.1;
+    kit.part(
+      'box',
+      x,
+      2.76 - thick / 2,
+      0.15,
+      w / stripes + 0.01,
+      thick,
+      d + 1.1,
+      i % 2 ? C.washi : C.crimson,
+      {
+        x: slope,
+      },
+    );
   }
   // Little noren curtain in navy, hanging straight down from the awning's front edge.
   const norenZ = 0.15 + 1.6;
@@ -620,7 +633,7 @@ function junk(kit: Kit, quads: Quads): void {
   // Stern castle: two storeys, shoji windows, a tiled roof, lanterns at the eaves, the rudder.
   kit
     .part('box', -6.4, DECK, 0, 4.6, 2.4, 4.8, C.hull)
-    .part('box', -6.4, DECK + 0.6, 2.42, 3.6, 1.1, 0.05, C.washi)
+    .part('box', -6.4, DECK + 0.6, 2.44, 3.6, 1.1, 0.05, C.washi)
     .part('box', -7, DECK + 2.4, 0, 3.2, 1.6, 4.4, C.wood)
     .part('box', -7, DECK + 2.75, 2.22, 2.4, 0.9, 0.05, C.washi)
     .part('pyramid', -7, DECK + 4, 0, 4.2, 1.1, 5, C.roof)

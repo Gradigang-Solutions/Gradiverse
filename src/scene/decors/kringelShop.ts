@@ -287,7 +287,8 @@ function tapeDetails(kit: Kit, quads: Quads): void {
   // Stand and walnut cheeks.
   for (const x of [-6.6, 6.6]) {
     for (const z of [-0.9, 0.9]) kit.part('box', x, 0, z, 0.5, 1.45, 0.5, C.walnutDark);
-    kit.part('box', x * 1.17, 1.2, 0, 0.55, 11.5, 2.9, C.walnut);
+    // A bit deeper than the top trim (2.9), so their front faces are not coplanar.
+    kit.part('box', x * 1.17, 1.2, 0, 0.55, 11.5, 3, C.walnut);
   }
   kit.part('box', 0, 0.7, 0, 13.4, 0.3, 0.4, C.walnutDark);
 
@@ -307,10 +308,10 @@ function tapeDetails(kit: Kit, quads: Quads): void {
         'ball',
         cx + Math.cos(a) * 1.85,
         cy + Math.sin(a) * 1.85,
-        front + 0.47,
+        front + 0.48,
         1.5,
         1.5,
-        0.04,
+        0.02,
         C.tape,
       );
     }
@@ -362,7 +363,7 @@ function speakerStack(kit: Kit): void {
   kit
     .part('cylinder', 0, 3.75, 0.8, 1.4, 0.06, 1.4, C.cone, axis)
     .part('cylinder', 0, 3.75, 0.85, 0.45, 0.06, 0.45, C.silver, axis)
-    .part('box', 0, 4.55, 0.8, 1.2, 0.15, 0.03, C.silver);
+    .part('box', 0, 4.55, 0.82, 1.2, 0.15, 0.03, C.silver);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -442,7 +443,8 @@ function turntableCabinet(part: Part): void {
   // Record spines on the shelf.
   const spines = [C.pink, C.navy, C.mustard, C.cream, C.teal, C.terracotta, C.olive, C.plum];
   for (let i = 0; i < spines.length; i++) {
-    part('box', -0.46 + i * 0.12, 0.1, 0.3, 0.05, 0.48, 0.04, spines[i]!);
+    // Standing a hair proud of the cabinet front (0.32), not flush with it.
+    part('box', -0.46 + i * 0.12, 0.1, 0.31, 0.05, 0.48, 0.04, spines[i]!);
   }
   // Turntable: plinth, platter, record, label, tonearm.
   part('box', 0, 0.68, 0, 0.92, 0.12, 0.56, C.walnutLight);
@@ -580,7 +582,8 @@ function jukebox(part: Part): void {
   part('box', 0, 0, 0, 1.2, 1.25, 0.7, C.walnut);
   // Arched top with a glowing rim.
   part('glowCylinder', 0, 1.25, -0.33, 1.3, 0.66, 1.3, C.bulb, axis);
-  part('cylinder', 0, 1.25, -0.36, 1.14, 0.74, 1.14, C.walnut, axis);
+  // Its face stays behind the display (0.35–0.38), so the two do not z-fight.
+  part('cylinder', 0, 1.25, -0.36, 1.14, 0.7, 1.14, C.walnut, axis);
   part('box', 0, 1.05, 0.36, 0.86, 0.5, 0.02, C.navy);
   part('glowBox', 0, 1.1, 0.37, 0.7, 0.36, 0.02, C.vu);
   // Bubble tubes on the sides, a grille below.
