@@ -255,8 +255,8 @@ export class Experience {
   private readonly handleWheel = (event: WheelEvent): void => {
     event.preventDefault();
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    const scale = event.deltaMode === 1 ? 0.05 : 0.0025;
-    this.carousel.scroll(delta * scale);
+    const scale = event.deltaMode === 1 ? 0.12 : 0.004;
+    this.carousel.scroll(delta * scale, event.timeStamp);
     this.markInteracted();
   };
 
