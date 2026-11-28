@@ -15,6 +15,7 @@ import {
 import type { Project } from '../data/schema.ts';
 import { Carousel } from './Carousel.ts';
 import { CARD_WIDTH, Cards } from './Cards.ts';
+import { Cursor, type CursorState } from './Cursor.ts';
 import { detectQuality } from './quality.ts';
 import { createClouds, createSky, SKY } from './Sky.ts';
 import { World, ZONE_ANGLE } from './World.ts';
@@ -59,6 +60,10 @@ export class Experience {
   private readonly carousel: Carousel;
   private readonly cards: Cards;
   private readonly world: World;
+  private readonly cursor: Cursor;
+  /** Front card corners on screen, for the cursor (reused every frame). */
+  private readonly frame = new Float32Array(8);
+  private hoveredIndex = -1;
   /** Follows the camera position (not its rotation), synced in tick. */
   private readonly sky = createSky();
   private readonly clouds = createClouds();
@@ -105,6 +110,7 @@ export class Experience {
     );
     this.camera.add(this.cards.group);
     this.scene.add(this.world.group, this.camera, this.sky, this.clouds);
+    this.cursor = new Cursor(document.body);
 
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     canvas.addEventListener('pointermove', this.handlePointerMove);
@@ -165,6 +171,7 @@ export class Experience {
     this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.removeEventListener('wheel', this.handleWheel);
     window.removeEventListener('keydown', this.handleKey);
+    this.cursor.dispose();
     this.cards.dispose();
     this.world.dispose();
     this.clouds.geometry.dispose();
@@ -250,6 +257,7 @@ export class Experience {
   private readonly handlePointerLeave = (): void => {
     this.pointer.set(Number.POSITIVE_INFINITY, 0);
     this.pointerDirty = true;
+    this.cursor.hide();
   };
 
   private readonly handleWheel = (event: WheelEvent): void => {
@@ -277,6 +285,7 @@ export class Experience {
   }
 
   private setPointer(event: PointerEvent): void {
+    if (event.pointerType !== 'touch') this.cursor.move(event.clientX, event.clientY);
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.set(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -308,12 +317,15 @@ export class Experience {
 
     this.carousel.update(delta, !animate);
 
+    // Cards slide under a still pointer while the carousel turns (wheel, keys): pick again.
+    if (this.carousel.velocity !== 0) this.pointerDirty = true;
     if (this.pointerDirty && !this.drag?.moved) {
       // Raycast once per frame at most, never while dragging.
       this.pointerDirty = false;
       const { index, uv } = this.pick();
+      this.hoveredIndex = index;
       this.cards.setHovered(index, uv);
-      this.canvas.style.cursor = index >= 0 ? 'pointer' : '';
+      if (!this.cursor.enabled) this.canvas.style.cursor = index >= 0 ? 'pointer' : '';
     }
 
     const halfFov = this.halfHorizontalFov;
@@ -333,9 +345,26 @@ export class Experience {
     }
 
     this.renderer.render(this.scene, this.camera);
+    this.updateCursor(delta, animate);
     this.debug?.update();
     this.adaptResolution(delta);
   };
+
+  /** After render, so the card matrices the cursor frames are this frame's. */
+  private updateCursor(delta: number, animate: boolean): void {
+    if (!this.cursor.enabled) return;
+    let state: CursorState = 'idle';
+    let frame: Float32Array | null = null;
+    if (this.drag?.moved) state = 'drag';
+    else if (this.hoveredIndex >= 0 && this.hoveredIndex === this.carousel.index) {
+      state = 'front';
+      const { clientWidth: w, clientHeight: h } = this.canvas;
+      if (this.cards.screenCorners(this.hoveredIndex, this.camera, w, h, this.frame)) {
+        frame = this.frame;
+      }
+    } else if (this.hoveredIndex >= 0) state = 'side';
+    this.cursor.update(delta, state, frame, MathUtils.degToRad(tunables.tiltDeg), animate);
+  }
 
   /** Lowers the pixel ratio step by step if the average frame stays slow. */
   private adaptResolution(delta: number): void {
