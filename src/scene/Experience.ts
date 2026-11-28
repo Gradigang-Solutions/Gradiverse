@@ -36,13 +36,13 @@ const tunables = {
   fovDeg: 45,
   /** Share of the screen width taken by the front card (landscape / portrait). */
   cardScreenWidth: 0.52,
-  cardScreenWidthPortrait: 0.78,
+  cardScreenWidthPortrait: 0.68,
   /** Spacing between cards, relative to their width (1 = touching). */
   cardGap: 1.06,
   /** Vertical offset of the ring, relative to its radius (landscape / portrait). */
   cardHeight: 0,
   /** Portrait: lift the poster cards so the decor shows below them. */
-  cardHeightPortrait: 0.08,
+  cardHeightPortrait: 0.14,
   /** Resting fold of the cards (0 = flat). */
   cardCurve: 0.04,
   /** How long the disc trails behind the cards (higher = tighter). */
