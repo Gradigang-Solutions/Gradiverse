@@ -63,6 +63,7 @@ export const projectSchema = z.strictObject({
       'kringel-shop',
       'brain-lab',
       'running-track',
+      'money-pool',
     ]),
   }),
 });

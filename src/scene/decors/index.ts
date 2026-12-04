@@ -7,6 +7,7 @@ import { metaMap } from './metaMap.ts';
 import { partyScreen } from './partyScreen.ts';
 import { placeholders } from './placeholders.ts';
 import { pokeCamp } from './pokeCamp.ts';
+import { moneyPool } from './moneyPool.ts';
 import { runningTrack } from './runningTrack.ts';
 
 export { disposeDecor, SLICE_INNER, SLICE_OUTER } from './kit.ts';
@@ -25,4 +26,5 @@ export const decorBuilders: Record<DecorKind, DecorBuilder> = {
   'kringel-shop': kringelShop,
   'brain-lab': brainLab,
   'running-track': runningTrack,
+  'money-pool': moneyPool,
 };

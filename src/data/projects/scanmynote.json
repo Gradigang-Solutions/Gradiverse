@@ -1,0 +1,20 @@
+{
+  "id": "scanmynote",
+  "name": "ScanMyNote",
+  "tagline": "Snap a banknote, find it among 34,000 catalogued world notes.",
+  "description": "ScanMyNote is made for paper money collectors: photograph the front of a banknote and it finds the match among more than 34,000 world notes, with its Pick number and catalog page. Browse the catalog by region, country and era, and keep track of your own collection.",
+  "url": "https://www.scanmynote.com",
+  "status": "live",
+  "kind": "web",
+  "stack": ["Next.js", "React", "Vercel"],
+  "tags": ["banknotes", "collecting", "image-recognition", "catalog"],
+  "featured": false,
+  "media": {
+    "cover": "projects/scanmynote/cover.webp",
+    "coverMobile": "projects/scanmynote/cover-mobile.webp"
+  },
+  "scene": {
+    "accent": "#5fe3a1",
+    "decor": "money-pool"
+  }
+}
