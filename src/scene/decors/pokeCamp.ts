@@ -54,7 +54,7 @@ import {
  * logo.
  *
  * The meadow is not flat: it swells gently, and towards the back it rises in grassy terraces
- * with sharp ledges, like the one-way ledges of the routes (two steps on the right, one on the
+ * with soft rounded banks, like the one-way ledges of the routes (two steps on the right, one on the
  * left). Everything the scene is built around (camp, path, Center, pond, berry patches, sign)
  * stays on flat ground.
  */
@@ -446,8 +446,7 @@ function meadowHeight(
 }
 
 /**
- * A terrace: an irregular blob cut in flat steps. Each step ends in a short, steep ledge, so
- * the tops read flat and the drops read sharp.
+ * A terrace: an irregular blob cut in flat steps, each ending in a soft, rounded bank.
  */
 function terraceHeight(t: Terrace, x: number, z: number): number {
   const dx = x - t.x;
@@ -463,16 +462,18 @@ function terraceHeight(t: Terrace, x: number, z: number): number {
   const q = Math.sqrt((lx / t.across) ** 2 + (lz / t.along) ** 2) * wobble;
   if (q >= 1) return 0;
   // 0 at the outline, `steps` at the heart; each unit is one step.
-  const v = Math.min(t.steps, (1 - q) * (t.steps + 0.6));
+  const v = Math.min(t.steps, smooth(1 - q) * (t.steps + 0.8));
   const level = Math.floor(v);
-  const lip = 0.22;
-  return (level + smooth((v - level) / lip)) * LEDGE;
+  // A wide, rounded bank: soft enough for the grid to follow it without jagged facets.
+  const bank = 0.65;
+  const u = Math.min(1, (v - level) / bank);
+  return (level + u * u * u * (u * (u * 6 - 15) + 10)) * LEDGE;
 }
 
-/** The meadow: one flat-shaded grid on the height field, ledges a darker green, tops sunlit. */
+/** The meadow: one flat-shaded grid on the height field, banks a darker green, tops sunlit. */
 function meadow(half: number, height: (x: number, z: number) => number): Mesh {
   const na = 72;
-  const nr = 64;
+  const nr = 80;
   const gap = 0.012;
   const grass = new Color(C.grass);
   const high = new Color(C.grassHigh);
@@ -501,7 +502,7 @@ function meadow(half: number, height: (x: number, z: number) => number): Mesh {
       Math.abs(height(x, z - 0.6) - h),
     );
     color.copy(grass).lerp(high, Math.min(1, h / (LEDGE * 2.2)) * 0.6);
-    color.lerp(ledge, smooth((slope - 0.12) / 0.3));
+    color.lerp(ledge, smooth((slope - 0.05) / 0.35) * 0.55);
     colors.push(color.r, color.g, color.b);
   }
   const index: number[] = [];
