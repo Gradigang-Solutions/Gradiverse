@@ -114,7 +114,7 @@ src/scene/
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
-    pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
+    pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center, a gentle swell and grassy terraces with ledges at the back)
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
