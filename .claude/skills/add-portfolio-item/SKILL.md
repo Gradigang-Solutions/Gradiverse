@@ -31,24 +31,24 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field               | Rule                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                | kebab-case, **equals the file name**                                                                                                                                                       |
-| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                     |
-| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                             |
-| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                             |
-| `url`               | public https deployment                                                                                                                                                                    |
-| `repo`              | optional, public repos only                                                                                                                                                                |
-| `status`            | `live` · `beta` · `archived`                                                                                                                                                               |
-| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                       |
-| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                            |
-| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                   |
-| `featured`          | `true` only for the few flagship projects                                                                                                                                                  |
-| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                              |
-| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                           |
-| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                           |
-| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                               |
-| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`) |
+| Field               | Rule                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | kebab-case, **equals the file name**                                                                                                                                                                    |
+| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                                  |
+| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                                          |
+| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                                          |
+| `url`               | public https deployment                                                                                                                                                                                 |
+| `repo`              | optional, public repos only                                                                                                                                                                             |
+| `status`            | `live` · `beta` · `archived`                                                                                                                                                                            |
+| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                                    |
+| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                                         |
+| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                                |
+| `featured`          | `true` only for the few flagship projects                                                                                                                                                               |
+| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                                           |
+| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                                        |
+| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                                        |
+| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                                            |
+| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`, `brain-lab`) |
 
 Template:
 
@@ -110,6 +110,11 @@ The full concept is in `AGENTS.md` ("Visual concept"). In short:
   placeholder card art, the slice's landmark glow and the UI highlight.
 - **Shapes**: low-poly, flat-shaded, stylized. One accent-coloured **landmark** per slice, far
   enough (≥ 40 m) to read as a silhouette; props start ≥ ~15 m from the viewer.
+- **One level of stylization everywhere**: everything stays geometric, with visible facets.
+  Even an organic subject (Keiko's brain) is a coarse mesh (~30 × 18 segments a sphere) with
+  `flatShading` and one colour per face, never a dense smooth surface: a realistic piece next
+  to low-poly ones breaks the world. Detail comes from shape and flat colour, not from
+  resolution. Textures are for flat surfaces only (paper, carpet, signs).
 - **GLB decor** (`media.model`, not wired in yet): stylized GLB laid out in slice space — the viewer at the
   origin, the slice centred on -Z, 60° wide, from 7 m to 95 m, Y up, ground at y = 0. No baked
   lighting that fights the scene lights.
@@ -132,7 +137,10 @@ a textured floor instead of terrain, furniture and gear at 1.3–1.4× scale, tw
 the viewer on either side of the landmark, closing the horizon), `metaMap.ts` (a flat world map: the
 slice itself is a map projection, see below) and `partyScreen.ts` (an abstract product turned
 into a place: a giant unlit screen showing the game, an audience facing it, chat bubbles as
-alpha-tested quads, the site's waves as wavy ground bands). Tools in `decors/kit.ts`:
+alpha-tested quads, the site's waves as wavy ground bands) and `brainLab.ts` (a cozy indoor
+scene under the sky: a carpet and canvas-textured rugs instead of terrain, giant books standing
+and lying as the backdrop, an organic landmark sculpted as one coarse, flat-shaded
+displaced sphere with one colour per face rather than a heap of primitives, two-sided flashcards that flip). Tools in `decors/kit.ts`:
 
 - `Kit`: composite props (house, boat, person…) from shared primitives (`box`, `cone`,
   `pyramid`, `gable`, `cylinder`, `ball`, `rock`, and the unlit `glow` (ball), `glowBox`,
@@ -141,6 +149,9 @@ alpha-tested quads, the site's waves as wavy ground bands). Tools in `decors/kit
   `at()` for the right frame before a `limb()`). One `InstancedMesh` per primitive for the whole slice, so
   hundreds of objects cost ~10 draw calls. `frame()` lays out a group of objects in one local
   frame; `limb()` stretches a box between two points (arms, oars, ropes).
+- `scaled(kit)`: `part`, `bone`, `seg` with every size multiplied by a scale, for people and
+  creatures (Pokésino's trainer, Keiko's scientists).
+- `pathLine` + `ribbon` (a smoothed path), `disc` (clearings, ponds, plazas), `distanceToLine`.
 - `arc` / `arcWall`: flat ground bands and curved walls (quays, shores, water); `polar`,
   `facing` to place things by distance and angle; `washiTexture` for a paper grain.
 - `Quads` + a canvas atlas for textured flat things (`build(true)` makes them unlit, for neon
@@ -207,7 +218,8 @@ speakers: the card hides them) and the cat swishes its tail; MeloMatch's equaliz
 neons breathe (one in four stutters) and Kask nods, scratches and throws a hand up; MetaMap's
 compass needle swings back to north and a few pins drop in and out; Pokésino's fire licks,
 sparks and smokes; Twitch Party's cheerers hop, a waver waves and the chat bubbles pop in and
-out.
+out; Keiko's brain breathes and glows when lights reach it along the cables, its floating
+flashcards flip to their answer, and a scientist sips tea.
 
 - Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
   visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames
@@ -248,7 +260,10 @@ Check each item before adding 3D assets:
   loops dominate: sample only where things can go (not the whole slice then reject), run the
   cheap tests first, use squared distances (`Math.hypot` is slow in hot loops), and keep
   polygons light (~50 points per shore). A bevelled `ExtrudeGeometry` costs about twice a flat
-  one: skip the bevel on big outlines.
+  one: skip the bevel on big outlines. `mergeParts` costs ~20 µs per primitive: past a few
+  dozen parts, use an `InstancedMesh` of the shared primitive with the accent material instead
+  (`userData.ownMaterial = true` so it is disposed). A low-poly sculpted mesh stays cheap
+  (Keiko's brain: ~1 ms); a dense one would not, which is one more reason to keep it coarse.
 - **No per-frame allocations** in `update()` or a decor tick (reuse vectors/colors); no raycast
   per pointer event. A decor tick should rewrite at most a few hundred instances per frame.
 - **Dispose** geometries, materials and textures when removing an object.

@@ -58,6 +58,7 @@ export const projectSchema = z.strictObject({
       'meta-map',
       'party-screen',
       'kringel-shop',
+      'brain-lab',
     ]),
   }),
 });

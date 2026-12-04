@@ -1,3 +1,4 @@
+import { brainLab } from './brainLab.ts';
 import { kanjiHarbor } from './kanjiHarbor.ts';
 import type { DecorBuilder, DecorKind } from './kit.ts';
 import { kringelShop } from './kringelShop.ts';
@@ -21,4 +22,5 @@ export const decorBuilders: Record<DecorKind, DecorBuilder> = {
   'meta-map': metaMap,
   'party-screen': partyScreen,
   'kringel-shop': kringelShop,
+  'brain-lab': brainLab,
 };

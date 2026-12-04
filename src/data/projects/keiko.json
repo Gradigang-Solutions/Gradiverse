@@ -1,0 +1,20 @@
+{
+  "id": "keiko",
+  "name": "Keiko",
+  "tagline": "Flashcards that remember for you: calm, quick spaced repetition for anything.",
+  "description": "Keiko is an offline-first spaced repetition app, a friendlier take on Anki. Build decks of flashcards for any subject, review what is due each day and follow your streak and retention. Topics gather the cards and their reference material into small courses, Anki collections import as they are, and an optional AI assistant proposes cards and edits that you accept or reject.",
+  "url": "https://keiko.sn.ls",
+  "status": "live",
+  "kind": "web",
+  "stack": ["React", "TypeScript", "Vite", "Tailwind CSS", "SQLite", "Hono", "PostgreSQL"],
+  "tags": ["learning", "flashcards", "spaced-repetition", "offline-first"],
+  "featured": true,
+  "media": {
+    "cover": "projects/keiko/cover.webp",
+    "coverMobile": "projects/keiko/cover-mobile.webp"
+  },
+  "scene": {
+    "accent": "#f2a3bf",
+    "decor": "brain-lab"
+  }
+}
