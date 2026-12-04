@@ -228,7 +228,7 @@ sparks and smokes; Twitch Party's cheerers hop, a waver waves and the chat bubbl
 out; Keiko's brain breathes and glows when lights reach it along the cables, its floating
 flashcards flip to their answer, and a scientist sips tea; GradiRunning's runners go round the
 track and cross the finish line (a body rig carrying limb rigs that swing about their own
-pivot), the race clock ticks, the logo flags fly and the spectators hop.
+pivot), the race clock ticks, the logo flags fly, the spectators hop and two ducks paddle round the lake.
 
 - Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
   visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames

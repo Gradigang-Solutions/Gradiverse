@@ -10,7 +10,10 @@ import {
   Mesh,
   MeshLambertMaterial,
   Quaternion,
+  Shape,
+  ShapeGeometry,
   SRGBColorSpace,
+  Vector2,
   Vector3,
 } from 'three';
 import {
@@ -65,6 +68,16 @@ const C = {
   // People
   black: '#24242a',
   white: '#f4f4f0',
+  // The lake
+  water: '#4fa8dc',
+  shore: '#d9c48f',
+  reed: '#4f8a3a',
+  reedTop: '#7a5a34',
+  stone: '#9a9a92',
+  duck: '#f4f1e8',
+  mallard: '#2f7a5a',
+  duckBrown: '#8a6a4a',
+  beak: '#f0a030',
 } as const;
 
 const SKINS = ['#f1c49a', '#d9a274', '#a8714a', '#6e4a32', '#f5d3b5'] as const;
@@ -112,6 +125,15 @@ const RISE_END = 47;
 const RIM_START = 88.5;
 const GROUND_END = SLICE_OUTER - 1;
 
+/** The lake in the middle of the infield: centre, half-width (x), half-depth (z). */
+const LAKE_X = 0;
+const LAKE_Z = -55;
+const LAKE_A = 10;
+const LAKE_B = 7.5;
+/** Its water surface, and how far (in lake units) its shore reaches. */
+const WATER_Y = 0.08;
+const LAKE_BANK = 1.6;
+
 /** Track and paint float a little over the ground. */
 const TRACK_Y = 0.18;
 const PAINT_Y = 0.21;
@@ -151,7 +173,7 @@ export function runningTrack(ctx: DecorContext): Group {
   const coarseLoop = loop.filter((_, i) => i % 4 === 0);
   const inLoop = (x: number, z: number) => insidePolygon(coarseLoop, x, z);
 
-  group.add(terrain(half, inLoop));
+  group.add(terrain(half, inLoop), lakeWater());
 
   const lay = new Ground(ground);
   const surface = new Strips(lay);
@@ -288,6 +310,32 @@ export function runningTrack(ctx: DecorContext): Group {
     take(x, z, 1);
   }
 
+  // ---- The lake's shore: reeds, stones, and two ducks paddling round --------------------------
+
+  for (let i = 0; i < 7; i++) {
+    const theta = (i / 7) * Math.PI * 2 + 0.4 + between(-0.15, 0.15);
+    const [x, z] = lakePoint(theta, 1.12);
+    kit.at(x, ground(x, z), z, rand() * Math.PI);
+    if (i % 2 === 0) {
+      for (let k = 0; k < 6; k++) {
+        const ox = between(-0.7, 0.7);
+        const oz = between(-0.7, 0.7);
+        const h = between(1.1, 1.8);
+        kit.part('cone', ox, -0.1, oz, 0.18, h, 0.18, C.reed);
+        if (k % 2 === 0) kit.part('cylinder', ox, h * 0.55, oz, 0.12, 0.35, 0.12, C.reedTop);
+      }
+    } else {
+      kit.part('rock', 0, 0.1, 0, between(0.9, 1.4), between(0.5, 0.8), between(0.8, 1.2), C.stone);
+      kit.part('rock', 0.8, 0.05, 0.4, 0.6, 0.4, 0.5, C.stone);
+    }
+  }
+  kit.at(LAKE_X, WATER_Y, LAKE_Z);
+  const ducks = kit.rig();
+  kit.into(ducks, () => {
+    duck(kit, 4.6, 0, false);
+    duck(kit, 5.6, 0.45, true);
+  });
+
   // ---- Pines on the hills, outside the loop ---------------------------------------------------
 
   for (let placed = 0, tries = 0, n = count(36); placed < n && tries < 400; tries++) {
@@ -360,6 +408,10 @@ export function runningTrack(ctx: DecorContext): Group {
       banner.update();
     });
     // Spectators hop and cheer, each on their own beat.
+    // The ducks paddle round the lake, bobbing a little.
+    ducks.rotation.y = -time * 0.12;
+    ducks.position.y = 0.03 * Math.sin(time * 2.3);
+    ducks.update();
     cheerers.forEach((cheerer, i) => {
       const u = (time * (1.4 + i * 0.13) + i * 0.37) % 1;
       cheerer.position.y = 0.22 * Math.sin(Math.PI * Math.min(1, u * 2.2)) * (u < 0.46 ? 1 : 0);
@@ -386,14 +438,58 @@ function groundHeight(half: number, x: number, z: number): number {
     // Past 3.5 σ a hill adds nothing visible: skip the exp.
     if (d2 < 12 * sigma * sigma) h += height * Math.exp(-d2 / (2 * sigma * sigma));
   }
-  if (h === 0) return 0;
-  const rise = smooth((r - FLAT_END) / (RISE_END - FLAT_END));
-  const rim =
-    r < RIM_START
-      ? 1
-      : Math.cos(Math.min(1, (r - RIM_START) / (GROUND_END - RIM_START)) * (Math.PI / 2));
-  const edge = 1 - Math.min(1, Math.abs(Math.atan2(x, -z)) / half) ** 6;
-  return h * rise * rim * edge;
+  if (h > 0) {
+    const rise = smooth((r - FLAT_END) / (RISE_END - FLAT_END));
+    const rim =
+      r < RIM_START
+        ? 1
+        : Math.cos(Math.min(1, (r - RIM_START) / (GROUND_END - RIM_START)) * (Math.PI / 2));
+    const edge = 1 - Math.min(1, Math.abs(Math.atan2(x, -z)) / half) ** 6;
+    h *= rise * rim * edge;
+  }
+  // The lake: a shallow bowl, ringed by a low bank where the hills fade out.
+  const q = lakeQ(x, z);
+  if (q >= LAKE_BANK) return h;
+  if (q < 1) return -0.7 * (1 - q);
+  const bank = 0.25 * smooth((q - 1) / 0.25) * (1 - smooth((q - 1.25) / 0.35));
+  return h * smooth((q - 1) / (LAKE_BANK - 1)) + bank;
+}
+
+/**
+ * Where (x, z) stands relative to the lake: below 1 under water, 1 on its shoreline. An
+ * ellipse with a wobble, so the shore reads natural.
+ */
+function lakeQ(x: number, z: number): number {
+  const dx = x - LAKE_X;
+  const dz = z - LAKE_Z;
+  if (Math.abs(dx) > LAKE_A * 2 || Math.abs(dz) > LAKE_B * 2) return Infinity;
+  const theta = Math.atan2(dz, dx);
+  return ((dx / LAKE_A) ** 2 + (dz / LAKE_B) ** 2) * lakeWobble(theta);
+}
+
+function lakeWobble(theta: number): number {
+  return 1 + 0.12 * Math.sin(3 * theta + 1) + 0.06 * Math.sin(5 * theta + 2);
+}
+
+/** The point of the lake at angle `theta` where `lakeQ` equals `q`. */
+function lakePoint(theta: number, q: number): Point {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const r = Math.sqrt(q / (((c / LAKE_A) ** 2 + (s / LAKE_B) ** 2) * lakeWobble(theta)));
+  return [LAKE_X + c * r, LAKE_Z + s * r];
+}
+
+/** The water: one flat sheet a little past the shore, the bank hides its edge. */
+function lakeWater(): Mesh {
+  const outline: Vector2[] = [];
+  for (let i = 0; i < 48; i++) {
+    const [x, z] = lakePoint((i / 48) * Math.PI * 2, 1.2);
+    outline.push(new Vector2(x, -z));
+  }
+  const geometry = new ShapeGeometry(new Shape(outline)).rotateX(-Math.PI / 2);
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ color: C.water }));
+  mesh.position.y = WATER_Y;
+  return mesh;
 }
 
 function smooth(t: number): number {
@@ -409,6 +505,7 @@ function terrain(half: number, inLoop: (x: number, z: number) => boolean): Mesh 
   const grass = new Color(C.grass);
   const high = new Color(C.grassHigh);
   const infield = new Color(C.infield);
+  const shore = new Color(C.shore);
   const color = new Color();
   const positions: number[] = [];
   const colors: number[] = [];
@@ -420,7 +517,8 @@ function terrain(half: number, inLoop: (x: number, z: number) => boolean): Mesh 
       const z = -Math.cos(a) * r;
       const h = groundHeight(half, x, z);
       positions.push(x, 0.02 + h, z);
-      color.copy(r > 38 && r < 76 && inLoop(x, z) ? infield : grass);
+      if (h < 0.12 && lakeQ(x, z) < 1.35) color.copy(shore);
+      else color.copy(r > 38 && r < 76 && inLoop(x, z) ? infield : grass);
       color.lerp(high, Math.min(1, h / 12) * 0.7);
       colors.push(color.r, color.g, color.b);
     }
@@ -617,6 +715,44 @@ function gantryDetails(kit: Kit): void {
   }
   kit.part('box', 0, 4.55, 0, 2 * x + 0.46, 0.06, 0.46, C.trussLight);
   kit.part('box', 0, 5.05, 0, 2 * x + 0.46, 0.06, 0.46, C.trussLight);
+}
+
+/**
+ * A duck on the water at `radius` from the lake's centre (the current frame), `ahead` radians
+ * further round, swimming the way the ducks' rig turns. A mallard has a green head.
+ */
+function duck(kit: Kit, radius: number, ahead: number, mallard: boolean): void {
+  const angle = ahead;
+  const x = Math.cos(angle) * radius;
+  const z = -Math.sin(angle) * radius;
+  // Heading: along the circle, the way the rig turns it.
+  const heading = angle;
+  const f = (fx: number, fz: number): [number, number] => [
+    x + fx * Math.cos(heading) + fz * Math.sin(heading),
+    z - fx * Math.sin(heading) + fz * Math.cos(heading),
+  ];
+  const body = mallard ? C.duckBrown : C.duck;
+  const head = mallard ? C.mallard : C.duck;
+  const rotation = { y: heading };
+  const at = (
+    fx: number,
+    y: number,
+    fz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    color: string,
+    p: 'ball' | 'box' = 'ball',
+  ) => {
+    const [px, pz] = f(fx, fz);
+    kit.part(p, px, y, pz, sx, sy, sz, color, rotation);
+  };
+  at(0, 0.12, 0, 0.75, 0.42, 1.05, body);
+  at(0, 0.28, -0.42, 0.3, 0.32, 0.3, body);
+  at(0, 0.62, 0.36, 0.34, 0.34, 0.36, head);
+  at(0, 0.52, 0.32, 0.22, 0.28, 0.22, head);
+  at(0, 0.58, 0.58, 0.16, 0.08, 0.22, C.beak, 'box');
+  for (const side of [-1, 1]) at(side * 0.13, 0.68, 0.46, 0.06, 0.06, 0.04, C.black, 'box');
 }
 
 /** One crowd barrier, 2.2 m long, along Z. */
