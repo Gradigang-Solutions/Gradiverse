@@ -3,6 +3,8 @@ import {
   type BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
   Color,
   type ColorRepresentation,
   ConeGeometry,
@@ -31,6 +33,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Project } from '../../data/schema.ts';
 
 export type DecorKind = Project['scene']['decor'];
+
+/** A point on the ground of a slice. */
+export type Point = [x: number, z: number];
 
 /** Inner and outer radius of a slice, in metres from the disc centre (the viewer). */
 export const SLICE_INNER = 7;
@@ -225,6 +230,68 @@ export function limb(
     new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize()),
   );
   kit.part('box', a[0], a[1], a[2], thickness, length, thickness, color, rotation);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ground shapes: paths, clearings, ponds
+
+/** Smoothed path through a few control points, as dense points. */
+export function pathLine(points: Point[]): Point[] {
+  const curve = new CatmullRomCurve3(
+    points.map(([x, z]) => new Vector3(x, 0, z)),
+    false,
+    'centripetal',
+  );
+  return curve.getSpacedPoints(40).map((p): Point => [p.x, p.z]);
+}
+
+/** Flat band of width `width` along a polyline. Owned by the slice. */
+export function ribbon(points: Point[], width: number, y: number, color: string): Mesh {
+  const positions: number[] = [];
+  const side = (i: number): Point => {
+    const [ax, az] = points[Math.max(0, i - 1)]!;
+    const [bx, bz] = points[Math.min(points.length - 1, i + 1)]!;
+    const length = Math.hypot(bx - ax, bz - az) || 1;
+    return [((az - bz) / length) * (width / 2), ((bx - ax) / length) * (width / 2)];
+  };
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, az] = points[i]!;
+    const [bx, bz] = points[i + 1]!;
+    const [sax, saz] = side(i);
+    const [sbx, sbz] = side(i + 1);
+    // prettier-ignore
+    positions.push(
+      ax - sax, y, az - saz,  bx - sbx, y, bz - sbz,  bx + sbx, y, bz + sbz,
+      ax - sax, y, az - saz,  bx + sbx, y, bz + sbz,  ax + sax, y, az + saz,
+    );
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, new MeshLambertMaterial({ color, side: DoubleSide }));
+}
+
+/** Flat disc on the ground (clearings, ponds). Owned by the slice. */
+export function disc(x: number, z: number, radius: number, y: number, color: string): Mesh {
+  const geometry = new CircleGeometry(radius, 28).rotateX(-Math.PI / 2);
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ color }));
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+export function distanceToLine(line: Point[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1]!;
+    const [bx, bz] = line[i]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const ex = x - ax - t * dx;
+    const ez = z - az - t * dz;
+    best = Math.min(best, ex * ex + ez * ez);
+  }
+  return Math.sqrt(best);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -477,6 +544,61 @@ export class Kit {
     return color;
   }
 }
+
+/** A point in a local frame. */
+export type V3 = [number, number, number];
+
+/** `Kit.part()` with a string colour, as returned by `scaled()`. */
+export type Part = (
+  primitive: Primitive,
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string,
+  rotation?: PartRotation,
+) => void;
+
+/** `part()` and `limb()` in the current frame, with every size and offset multiplied by `s`. */
+export function scaled(kit: Kit) {
+  return (s: number) => {
+    const part: Part = (primitive, x, y, z, sx, sy, sz, color, rotation) => {
+      kit.part(primitive, x * s, y * s, z * s, sx * s, sy * s, sz * s, color, rotation);
+    };
+    const bone = (a: V3, b: V3, thickness: number, color: string) =>
+      limb(
+        kit,
+        [a[0] * s, a[1] * s, a[2] * s],
+        [b[0] * s, b[1] * s, b[2] * s],
+        thickness * s,
+        color,
+      );
+    /** A rounded limb: a ball stretched from `a` to `b`. */
+    const seg = (a: V3, b: V3, thickness: number, color: string) => {
+      const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const length = dir.length();
+      const rotation = new Euler().setFromQuaternion(
+        new Quaternion().setFromUnitVectors(UP, dir.normalize()),
+      );
+      part(
+        'ball',
+        (a[0] + b[0]) / 2,
+        (a[1] + b[1]) / 2,
+        (a[2] + b[2]) / 2,
+        thickness,
+        length + thickness,
+        thickness,
+        color,
+        rotation,
+      );
+    };
+    return { part, bone, seg, kit };
+  };
+}
+
+export type Scaled = ReturnType<typeof scaled>;
 
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);

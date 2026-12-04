@@ -57,7 +57,8 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   Each slice holds a small **3D decor tied to the project** (e.g. a Hong-Kong-like mini city
   for the Chinese-learning site, an Edo-era Japanese harbour for the Japanese one, a
   Pokémon meadow with a campfire for the Pokémon quiz, an open-air cinema for the Twitch chat
-  party game, an analog lo-fi music shop for the Strudel clip launcher…).
+  party game, an analog lo-fi music shop for the Strudel clip launcher, a cozy library under
+  the sky where scientists look after a giant brain for the flashcard app…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -73,7 +74,7 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   the disc (parallax) and drift on their own (no drift with reduced motion).
 - Each slice has a few **small looping animations** tied to its project (sails in the wind,
   turning tape reels, a playing equalizer, a compass needle looking for north, a crackling
-  fire, a hopping audience…). Only visible slices animate; none with reduced motion.
+  fire, a hopping audience, flashcards flipping to their answer…). Only visible slices animate; none with reduced motion.
 - It does not have to be a true disc. **A slice has a fixed angular size** (`ZONE_ANGLE`);
   adding projects never shrinks the existing slices. Slices are placed relative to the current
   position (a "virtual" disc), so any number of projects works.
@@ -113,6 +114,7 @@ src/scene/
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
+    brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -128,7 +130,8 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `poke-camp`, a sunny meadow with a campfire) and **MetaMap** (bespoke decor
 `meta-map`, a pastel world map with photo pins), **Twitch Party** (bespoke decor
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
-`kringel-shop`, an analog lo-fi music shop on a parquet floor). Their cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+`kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
+`brain-lab`, a cozy library under the sky where scientists look after a giant brain). Their cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 
@@ -136,6 +139,9 @@ tuning of the camera and ring, loading/unloading of far slices when the project 
 
 - Code, comments, commits and PRs in English. No Claude co-author line in commits.
 - Respect `prefers-reduced-motion` (no deformation, no rise animation, snappier easing).
+- **One level of stylization**: every 3D element stays geometric — low-poly, flat-shaded, flat
+  colours, visible facets — organic subjects included (Keiko's brain). No dense smooth or
+  realistic meshes next to low-poly ones.
 - The DOM list must keep working without WebGL.
 - When the schema, art direction or perf rules change, update the `add-portfolio-item` skill and
   this file in the same PR.
