@@ -43,7 +43,9 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   turns or tilts (`uGlare`); it brightens what is under it rather than adding a white haze.
   No edge glint.
   Cards are opaque; the hovered one grows a touch and turns slightly under the pointer (the side pointed at sinks away, `HOVER_TILT`; off with reduced motion). Clicking it opens the project's
-  `url` directly in a new tab (no info panel); clicking a side card rotates to it.
+  `url` directly in a new tab (no info panel); clicking a side card rotates to it. A project
+  with nothing to open yet (no `url`, e.g. an offline mobile app) keeps a card that opens
+  nothing: no pointer, no ↗ badge, and a non-link entry in the DOM list.
 - **Viewfinder cursor** (`Cursor.ts`, mouse and pen only; touch keeps the native behaviour):
   four corner brackets around a dot, leaning like the ring. They widen over a side card and
   tighten while dragging; over the front card they leave the pointer and frame the card itself
@@ -58,7 +60,8 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   for the Chinese-learning site, an Edo-era Japanese harbour for the Japanese one, a
   Pokémon meadow with a campfire for the Pokémon quiz, an open-air cinema for the Twitch chat
   party game, an analog lo-fi music shop for the Strudel clip launcher, a cozy library under
-  the sky where scientists look after a giant brain for the flashcard app…).
+  the sky where scientists look after a giant brain for the flashcard app, an athletics
+  track bent into a loop for the running app…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -115,6 +118,7 @@ src/scene/
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
+    runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -131,7 +135,8 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `meta-map`, a pastel world map with photo pins), **Twitch Party** (bespoke decor
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
 `kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
-`brain-lab`, a cozy library under the sky where scientists look after a giant brain). Their cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+`brain-lab`, a cozy library under the sky where scientists look after a giant brain) and **GradiRunning** (bespoke decor
+`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 

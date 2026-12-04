@@ -12,8 +12,11 @@ export const projectSchema = z.strictObject({
   tagline: z.string().min(1).max(90),
   /** A few sentences: SEO / accessible description of the list link (not shown on the card). */
   description: z.string().min(1).max(600),
-  /** Public deployment. Only deployed projects belong in the portfolio. */
-  url: z.url({ protocol: /^https$/ }),
+  /**
+   * Public deployment. Leave it out for an app with nothing to open yet (an offline mobile
+   * app, no store page): the card then opens nothing.
+   */
+  url: z.url({ protocol: /^https$/ }).optional(),
   /** Only set it when the repository is public. */
   repo: z.url({ protocol: /^https$/ }).optional(),
   status: z.enum(['live', 'beta', 'archived']),
@@ -59,6 +62,7 @@ export const projectSchema = z.strictObject({
       'party-screen',
       'kringel-shop',
       'brain-lab',
+      'running-track',
     ]),
   }),
 });
