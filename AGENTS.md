@@ -118,7 +118,7 @@ src/scene/
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
-    runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, a lake with ducks in the infield, runners going round)
+    runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection

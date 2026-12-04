@@ -210,6 +210,10 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   per lane, ~0.2 m above), or the terrain's facets poke through the wide strips on crests.
   Keep the ground flat where the foreground scene stands, and fade the hills to zero at the
   slice edges and the rim. Hills also hide things: a runner can appear behind a crest.
+- **Textured grass** (`runningTrack.ts`): a near-white canvas tile (mottled patches, short
+  blade strokes) as the ground's `map`, with world-space UVs (x, z / 9 m), so it multiplies the
+  vertex colours; plus a small per-vertex lightness jitter and a few cone tufts and flowers
+  scattered off the track.
 - **A map as the slice** (`metaMap.ts`): longitude → slice angle, latitude → distance with the
   camera's dip angle linear in latitude (`r = EYE / tan(dip)`), so latitudes are spread evenly
   on screen and the whole world reads as a flat rectangular map from r ≈ 16 to the rim. Author
@@ -227,8 +231,10 @@ compass needle swings back to north and a few pins drop in and out; Pokésino's 
 sparks and smokes; Twitch Party's cheerers hop, a waver waves and the chat bubbles pop in and
 out; Keiko's brain breathes and glows when lights reach it along the cables, its floating
 flashcards flip to their answer, and a scientist sips tea; GradiRunning's runners go round the
-track and cross the finish line (a body rig carrying limb rigs that swing about their own
-pivot), the race clock ticks, the logo flags fly, the spectators hop and two ducks paddle round the lake.
+track and cross the finish line, and a cheetah gallops round the loop overtaking them all (one
+`Figure` each: a body, and limb rigs that swing about their own pivot with a phase — two
+legs and two arms, or a gallop on four legs), the race clock ticks, the logo flags fly, the
+spectators hop and two ducks paddle round the lake.
 
 - Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
   visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames

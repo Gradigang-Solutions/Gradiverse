@@ -10,6 +10,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   Quaternion,
+  RepeatWrapping,
   Shape,
   ShapeGeometry,
   SRGBColorSpace,
@@ -31,6 +32,7 @@ import {
   type Scaled,
   SLICE_INNER,
   SLICE_OUTER,
+  type V3,
 } from './kit.ts';
 
 /**
@@ -78,7 +80,15 @@ const C = {
   mallard: '#2f7a5a',
   duckBrown: '#8a6a4a',
   beak: '#f0a030',
+  tuft: '#4f9a3c',
+  tuftDark: '#3f8a3a',
+  // The cheetah
+  coat: '#f0b23a',
+  coatLight: '#f8e2ae',
+  spot: '#2a2220',
 } as const;
+
+const FLOWERS = ['#ffffff', '#ffd84a', '#ff8fb0'] as const;
 
 const SKINS = ['#f1c49a', '#d9a274', '#a8714a', '#6e4a32', '#f5d3b5'] as const;
 const HAIRS = ['#2a1f1a', '#6b4a32', '#c9953f', '#1a1a1e', '#8a3a24'] as const;
@@ -336,6 +346,37 @@ export function runningTrack(ctx: DecorContext): Group {
     duck(kit, 5.6, 0.45, true);
   });
 
+  // ---- Grass tufts and flowers, off the track and out of the water --------------------------
+
+  const offTrack = (x: number, z: number, margin: number) => {
+    const r2 = x * x + z * z;
+    if (r2 < 40 * 40 && Math.abs(x) < HALF_W + 2.5) return false;
+    if (lakeQ(x, z) < 1.4) return false;
+    return distanceToLine(loop, x, z) > HALF_W + margin;
+  };
+  for (let i = 0, n = count(55); i < n; i++) {
+    const r = between(15, GROUND_END - 2);
+    const a = between(-half + 1.5 / r, half - 1.5 / r);
+    const x = Math.sin(a) * r;
+    const z = -Math.cos(a) * r;
+    if (!isFree(x, z, 0.8) || !offTrack(x, z, 1)) continue;
+    const y = ground(x, z);
+    for (let k = 0, blades = 2 + Math.floor(rand() * 3); k < blades; k++) {
+      const s = between(0.3, 0.55);
+      kit.at(x + between(-0.5, 0.5), y - 0.05, z + between(-0.5, 0.5), rand() * Math.PI);
+      kit.part('cone', 0, 0, 0, s, s * 2.2, s, rand() < 0.5 ? C.tuft : C.tuftDark);
+    }
+  }
+  for (let i = 0, n = count(60); i < n; i++) {
+    const r = between(15, GROUND_END - 2);
+    const a = between(-half + 1 / r, half - 1 / r);
+    const x = Math.sin(a) * r;
+    const z = -Math.cos(a) * r;
+    if (!isFree(x, z, 0.3) || !offTrack(x, z, 0.6)) continue;
+    kit.at(x, ground(x, z) + 0.1, z, 0);
+    kit.part('ball', 0, 0, 0, 0.3, 0.16, 0.3, FLOWERS[i % FLOWERS.length]!);
+  }
+
   // ---- Pines on the hills, outside the loop ---------------------------------------------------
 
   for (let placed = 0, tries = 0, n = count(36); placed < n && tries < 400; tries++) {
@@ -372,16 +413,20 @@ export function runningTrack(ctx: DecorContext): Group {
       shoes: pick(SHOES),
       cap: rand() < 0.4,
     };
+    const figure = runnerFigure(look);
     if (i < finishers) {
       // Spread along the course; the first one has just crossed the line in front of us.
       const { length, total } = finish;
       let s0 = (((length - 12 - (i * total) / finishers) % total) + total) % total;
       if (s0 >= length) s0 -= total - length;
-      return new Runner(kit, finish, lanes[i]!, s0, look, i, ground);
+      return new Runner(kit, finish, lanes[i]!, s0, figure, i, ground);
     }
     const j = i - finishers;
-    return new Runner(kit, laps, lanes[i]!, (laps.length * (j + 0.3)) / lappers, look, i, ground);
+    const s0 = (laps.length * (j + 0.3)) / lappers;
+    return new Runner(kit, laps, lanes[i]!, s0, figure, i, ground);
   });
+  // The logo's colours, on four legs: a cheetah laps the loop, overtaking everyone.
+  runners.push(new Runner(kit, laps, 0, laps.length * 0.62, cheetahFigure(), 7, ground));
 
   group.add(...kit.build());
   for (const mesh of [quads.build(), lit.build(true)]) if (mesh) group.add(mesh);
@@ -509,6 +554,7 @@ function terrain(half: number, inLoop: (x: number, z: number) => boolean): Mesh 
   const color = new Color();
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   for (let i = 0; i <= na; i++) {
     const a = -half + gap + ((2 * (half - gap)) / na) * i;
     for (let j = 0; j <= nr; j++) {
@@ -517,9 +563,13 @@ function terrain(half: number, inLoop: (x: number, z: number) => boolean): Mesh 
       const z = -Math.cos(a) * r;
       const h = groundHeight(half, x, z);
       positions.push(x, 0.02 + h, z);
+      uvs.push(x / 9, z / 9);
       if (h < 0.12 && lakeQ(x, z) < 1.35) color.copy(shore);
       else color.copy(r > 38 && r < 76 && inLoop(x, z) ? infield : grass);
       color.lerp(high, Math.min(1, h / 12) * 0.7);
+      // A little per-vertex variation: patches of lighter and darker grass between facets.
+      const jitter = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+      color.offsetHSL(0, 0, (jitter - Math.floor(jitter) - 0.5) * 0.07);
       colors.push(color.r, color.g, color.b);
     }
   }
@@ -534,10 +584,16 @@ function terrain(half: number, inLoop: (x: number, z: number) => boolean): Mesh 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
   return new Mesh(
     geometry,
-    new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }),
+    new MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      side: DoubleSide,
+      map: grassTexture(),
+    }),
   );
 }
 
@@ -890,15 +946,148 @@ function resample(raw: Point[], closed: boolean): Course {
   };
 }
 
-/** A runner: a body rig carrying it along the course, and four limb rigs that swing. */
+/** `part`, `bone` and `seg` at a figure's scale, in its frame. */
+type Parts = ReturnType<Scaled>;
+
+/** Something that runs the course: its body, and limbs that swing about a pivot. */
+interface Figure {
+  scale: number;
+  /** Speed, in m/s. */
+  pace: number;
+  /** Stride phase per metre run. */
+  cadence: number;
+  /** Bounce at each stride, in model units. */
+  bob: number;
+  body: (at: Parts) => void;
+  limbs: { pivot: V3; amplitude: number; phase: number; build: (at: Parts) => void }[];
+}
+
+/** A runner, facing +Z: shorts, a shirt with a bib, legs and swinging arms. */
+function runnerFigure(look: RunnerLook): Figure {
+  const limbs: Figure['limbs'] = [];
+  for (const side of [-1, 1]) {
+    // Legs pivot at the hip, arms at the shoulder; each swings against the other side.
+    limbs.push({
+      pivot: [0.1 * side, 0.82, 0],
+      amplitude: 0.55,
+      phase: side > 0 ? 0 : Math.PI,
+      build: ({ part }) => {
+        part('box', 0.1 * side, 0.08, 0, 0.14, 0.76, 0.15, look.skin);
+        part('box', 0.1 * side, 0, 0.04, 0.15, 0.1, 0.3, look.shoes);
+      },
+    });
+    limbs.push({
+      pivot: [0.24 * side, 1.3, 0.08],
+      amplitude: 0.5,
+      phase: side > 0 ? Math.PI : 0,
+      build: ({ bone }) => {
+        bone([0.24 * side, 1.3, 0.08], [0.27 * side, 1.06, 0.02], 0.1, look.skin);
+        bone([0.27 * side, 1.06, 0.02], [0.25 * side, 1.12, 0.26], 0.09, look.skin);
+      },
+    });
+  }
+  return {
+    scale: S,
+    pace: PACE,
+    cadence: 0.9,
+    bob: 0.09,
+    body: ({ part }) => {
+      part('box', 0, 0.68, 0, 0.36, 0.28, 0.22, look.shorts);
+      part('box', 0, 0.9, 0.0, 0.38, 0.5, 0.22, look.shirt, { x: 0.18 });
+      part('box', 0, 1.02, 0.13, 0.22, 0.16, 0.02, C.white, { x: 0.18 });
+      part('cylinder', 0, 1.36, 0.1, 0.11, 0.1, 0.11, look.skin);
+      part('ball', 0, 1.56, 0.14, 0.28, 0.32, 0.28, look.skin);
+      part('ball', 0, 1.65, 0.1, 0.3, 0.22, 0.3, look.hair);
+      if (look.cap) {
+        part('box', 0, 1.7, 0.12, 0.3, 0.1, 0.3, look.shirt);
+        part('box', 0, 1.69, 0.3, 0.24, 0.03, 0.14, look.shirt);
+      }
+    },
+    limbs,
+  };
+}
+
+/**
+ * A cheetah, facing +Z: a long, low body with black spots, a small head with its tear marks,
+ * a long tail ending in black, and four legs in a gallop (each pair a little out of step).
+ */
+function cheetahFigure(): Figure {
+  const spots: V3[] = [
+    [0.2, 0.78, 0.15],
+    [0.21, 0.7, -0.1],
+    [0.2, 0.8, -0.3],
+    [0.19, 0.68, 0.32],
+    [0.19, 0.7, -0.47],
+    [-0.2, 0.76, 0.1],
+    [-0.21, 0.72, -0.15],
+    [-0.2, 0.8, -0.36],
+    [-0.19, 0.7, 0.3],
+    [-0.19, 0.68, -0.5],
+    [0.08, 0.9, 0.05],
+    [-0.07, 0.9, -0.22],
+    [0.05, 0.92, 0.32],
+    [-0.04, 0.89, -0.45],
+  ];
+  const limbs: Figure['limbs'] = [];
+  for (const side of [-1, 1]) {
+    const x = 0.13 * side;
+    limbs.push({
+      pivot: [x, 0.78, 0.36],
+      amplitude: 0.75,
+      phase: side > 0 ? 0.5 : 0,
+      build: ({ part, seg }) => {
+        seg([x, 0.78, 0.36], [x, 0.42, 0.42], 0.13, C.coat);
+        seg([x, 0.42, 0.42], [x, 0.07, 0.4], 0.09, C.coat);
+        part('ball', x, 0.05, 0.46, 0.12, 0.08, 0.16, C.coat);
+      },
+    });
+    limbs.push({
+      pivot: [x, 0.76, -0.42],
+      amplitude: 0.75,
+      phase: Math.PI + (side > 0 ? 0.5 : 0),
+      build: ({ part, seg }) => {
+        part('ball', x, 0.62, -0.42, 0.2, 0.34, 0.28, C.coat);
+        seg([x, 0.55, -0.42], [x, 0.32, -0.56], 0.11, C.coat);
+        seg([x, 0.32, -0.56], [x, 0.07, -0.48], 0.08, C.coat);
+        part('ball', x, 0.05, -0.43, 0.12, 0.08, 0.16, C.coat);
+      },
+    });
+  }
+  return {
+    scale: 1.5,
+    pace: 9.5,
+    cadence: 1.4,
+    bob: 0.06,
+    body: ({ part, seg }) => {
+      part('ball', 0, 0.72, -0.05, 0.42, 0.36, 1.15, C.coat);
+      part('ball', 0, 0.76, 0.32, 0.46, 0.44, 0.55, C.coat);
+      part('ball', 0, 0.74, -0.42, 0.4, 0.38, 0.42, C.coat);
+      part('ball', 0, 0.62, 0.02, 0.3, 0.2, 0.8, C.coatLight);
+      for (const [x, y, z] of spots) part('ball', x, y, z, 0.08, 0.08, 0.08, C.spot);
+      // Neck and head: a light muzzle, black nose and eyes, the tear marks, small ears.
+      seg([0, 0.82, 0.45], [0, 0.94, 0.68], 0.22, C.coat);
+      part('ball', 0, 0.97, 0.76, 0.3, 0.27, 0.32, C.coat);
+      part('ball', 0, 0.91, 0.9, 0.17, 0.13, 0.15, C.coatLight);
+      part('box', 0, 0.93, 0.97, 0.07, 0.04, 0.03, C.spot);
+      for (const side of [-1, 1]) {
+        part('ball', 0.08 * side, 1.01, 0.89, 0.05, 0.05, 0.04, C.spot);
+        part('box', 0.07 * side, 0.85, 0.9, 0.025, 0.14, 0.02, C.spot);
+        part('cone', 0.11 * side, 1.05, 0.7, 0.09, 0.1, 0.06, C.coat);
+      }
+      // The long tail, curling up at its black tip.
+      seg([0, 0.78, -0.6], [0, 0.62, -1.05], 0.09, C.coat);
+      seg([0, 0.62, -1.05], [0, 0.68, -1.4], 0.08, C.coat);
+      part('ball', 0, 0.64, -1.18, 0.1, 0.1, 0.06, C.spot);
+      part('ball', 0, 0.7, -1.42, 0.1, 0.1, 0.12, C.spot);
+    },
+    limbs,
+  };
+}
+
+/** A runner (or the cheetah): a body rig carrying it along the course, limb rigs that swing. */
 class Runner {
   private readonly body: Rig;
-  private readonly limbs: {
-    rig: Rig;
-    pivot: [number, number, number];
-    amplitude: number;
-    phase: number;
-  }[] = [];
+  private readonly limbs: { rig: Rig; pivot: V3; amplitude: number; phase: number }[] = [];
   private readonly baseX: number;
   private readonly baseY: number;
   private readonly baseZ: number;
@@ -910,7 +1099,7 @@ class Runner {
     private readonly course: Course,
     private readonly lane: number,
     private readonly s0: number,
-    look: RunnerLook,
+    private readonly figure: Figure,
     private readonly seed: number,
     private readonly ground: (x: number, z: number) => number,
   ) {
@@ -920,55 +1109,33 @@ class Runner {
     this.baseY = ground(this.baseX, this.baseZ) + TRACK_Y;
     this.baseHeading = this.at.heading;
     kit.at(this.baseX, this.baseY, this.baseZ, this.baseHeading);
-    const { part, bone } = scaled(kit)(S);
+    const at = scaled(kit)(figure.scale);
 
     this.body = kit.rig();
-    kit.into(this.body, () => {
-      part('box', 0, 0.68, 0, 0.36, 0.28, 0.22, look.shorts);
-      part('box', 0, 0.9, 0.0, 0.38, 0.5, 0.22, look.shirt, { x: 0.18 });
-      part('box', 0, 1.02, 0.13, 0.22, 0.16, 0.02, C.white, { x: 0.18 });
-      part('cylinder', 0, 1.36, 0.1, 0.11, 0.1, 0.11, look.skin);
-      part('ball', 0, 1.56, 0.14, 0.28, 0.32, 0.28, look.skin);
-      part('ball', 0, 1.65, 0.1, 0.3, 0.22, 0.3, look.hair);
-      if (look.cap) {
-        part('box', 0, 1.7, 0.12, 0.3, 0.1, 0.3, look.shirt);
-        part('box', 0, 1.69, 0.3, 0.24, 0.03, 0.14, look.shirt);
-      }
-    });
-    for (const side of [-1, 1]) {
-      // Legs pivot at the hip, arms at the shoulder; each swings against the other side.
-      const hip: [number, number, number] = [0.1 * side * S, 0.82 * S, 0];
-      const leg = kit.rig(...hip);
-      kit.into(leg, () => {
-        part('box', 0.1 * side, 0.08, 0, 0.14, 0.76, 0.15, look.skin);
-        part('box', 0.1 * side, 0, 0.04, 0.15, 0.1, 0.3, look.shoes);
-      });
-      this.limbs.push({ rig: leg, pivot: hip, amplitude: 0.55, phase: side > 0 ? 0 : Math.PI });
-      const shoulder: [number, number, number] = [0.24 * side * S, 1.3 * S, 0.08 * S];
-      const arm = kit.rig(...shoulder);
-      kit.into(arm, () => {
-        bone([0.24 * side, 1.3, 0.08], [0.27 * side, 1.06, 0.02], 0.1, look.skin);
-        bone([0.27 * side, 1.06, 0.02], [0.25 * side, 1.12, 0.26], 0.09, look.skin);
-      });
-      this.limbs.push({
-        rig: arm,
-        pivot: shoulder,
-        amplitude: 0.5,
-        phase: side > 0 ? Math.PI : 0,
-      });
+    kit.into(this.body, () => figure.body(at));
+    for (const { pivot, amplitude, phase, build } of figure.limbs) {
+      const scaledPivot: V3 = [
+        pivot[0] * figure.scale,
+        pivot[1] * figure.scale,
+        pivot[2] * figure.scale,
+      ];
+      const rig = kit.rig(...scaledPivot);
+      kit.into(rig, () => build(at));
+      this.limbs.push({ rig, pivot: scaledPivot, amplitude, phase });
     }
   }
 
   /** Moves the runner to where it is at `time` (seconds), mid-stride. */
   pose(time: number): void {
     const { course } = this;
-    const s = (this.s0 + time * PACE) % course.total;
+    const { pace, cadence, bob: bounce, scale } = this.figure;
+    const s = (this.s0 + time * pace) % course.total;
     const visible = course.closed || s < course.length;
     this.sample(visible ? s : 0);
     // Finishers grow in as they come over the crest of the hill (out of sight).
     const k = course.closed ? 1 : visible ? Math.min(1, 0.05 + s / 2) : 1e-4;
-    const stride = time * PACE * 0.9 + this.seed * 1.7;
-    const bob = Math.abs(Math.sin(stride)) * 0.09 * S;
+    const stride = time * pace * cadence + this.seed * 1.7;
+    const bob = Math.abs(Math.sin(stride)) * bounce * scale;
 
     // The body's move relative to where it was built, up and down the hills.
     const dx = this.at.x - this.baseX;
@@ -1145,4 +1312,64 @@ function drawClock(seconds: number): void {
   g.textBaseline = 'middle';
   g.fillText(`${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, 128, 34);
   texture.needsUpdate = true;
+}
+
+let grass: CanvasTexture | null = null;
+
+/**
+ * Grass grain, meant to multiply the ground's colours: soft mottled patches and short blade
+ * strokes on near-white, tiled every 9 m.
+ */
+function grassTexture(): CanvasTexture {
+  if (grass) return grass;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#f2f2f2';
+  g.fillRect(0, 0, size, size);
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  // Patches, drawn three times shifted so the tile wraps without a seam.
+  const wrap = (draw: (x: number, y: number) => void, x: number, y: number) => {
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) draw(x + dx, y + dy);
+  };
+  for (let i = 0; i < 90; i++) {
+    const light = rand() < 0.45;
+    const radius = 8 + rand() * 26;
+    g.fillStyle = light
+      ? `rgba(255, 255, 235, ${0.25 + rand() * 0.3})`
+      : `rgba(70, 95, 40, ${0.08 + rand() * 0.1})`;
+    wrap(
+      (x, y) => {
+        g.beginPath();
+        g.arc(x, y, radius, 0, Math.PI * 2);
+        g.fill();
+      },
+      rand() * size,
+      rand() * size,
+    );
+  }
+  // Blades: short strokes, mostly upright, darker and lighter.
+  g.lineCap = 'round';
+  for (let i = 0; i < 1400; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const length = 3 + rand() * 6;
+    const lean = (rand() - 0.5) * 0.8;
+    g.strokeStyle =
+      rand() < 0.6
+        ? `rgba(60, 90, 30, ${0.12 + rand() * 0.18})`
+        : `rgba(255, 255, 220, ${0.25 + rand() * 0.3})`;
+    g.lineWidth = 0.8 + rand() * 0.8;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + lean * length, y - length);
+    g.stroke();
+  }
+  grass = new CanvasTexture(canvas);
+  grass.colorSpace = SRGBColorSpace;
+  grass.wrapS = grass.wrapT = RepeatWrapping;
+  grass.anisotropy = 4;
+  return grass;
 }
