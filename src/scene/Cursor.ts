@@ -74,6 +74,7 @@ export class Cursor {
    * @param frame the front card's corners on screen (TL, TR, BR, BL, x/y interleaved, CSS
    *   pixels), required for the `front` state.
    * @param tilt the ring tilt in radians, so the idle brackets lean like the cards.
+   * @param link the front card opens a page: show the ↗ badge while framing it.
    */
   update(
     dt: number,
@@ -81,6 +82,7 @@ export class Cursor {
     frame: Float32Array | null,
     tilt: number,
     animate: boolean,
+    link = true,
   ): void {
     if (!this.enabled) return;
     const framing = state === 'front' && frame !== null;
@@ -104,7 +106,7 @@ export class Cursor {
 
     const k = animate ? 1 - Math.exp(-dt * 14) : 1;
     this.arm += ((framing ? ARM.frame : ARM.pointer) - this.arm) * k;
-    this.badgeScale += ((framing ? 1 : 0) - this.badgeScale) * k;
+    this.badgeScale += ((framing && link ? 1 : 0) - this.badgeScale) * k;
     this.opacity +=
       ((this.visible ? 1 : 0) - this.opacity) * (animate ? 1 - Math.exp(-dt * 20) : 1);
 

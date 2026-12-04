@@ -11,9 +11,15 @@ export function renderProjectList(projects: Project[], onFocus?: (id: string) =>
     ...projects.map((project) => {
       const li = document.createElement('li');
       const link = document.createElement('a');
-      link.href = project.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      if (project.url) {
+        link.href = project.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+      } else {
+        // Nothing to open yet: still focusable, so the carousel can follow the focus.
+        link.tabIndex = 0;
+        link.setAttribute('aria-disabled', 'true');
+      }
       link.dataset.id = project.id;
       link.textContent = project.name;
       link.title = project.tagline;

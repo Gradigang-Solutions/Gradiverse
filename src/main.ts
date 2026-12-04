@@ -19,7 +19,7 @@ if (hasWebGL2()) {
   const experience = new Experience(canvas, projects, {
     onOpen: (id) => {
       const project = projects.find((p) => p.id === id);
-      if (project) window.open(project.url, '_blank', 'noopener,noreferrer');
+      if (project?.url) window.open(project.url, '_blank', 'noopener,noreferrer');
     },
     onFocus: setCurrentProject,
   });

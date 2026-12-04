@@ -344,7 +344,11 @@ export class Experience {
       const { index, uv } = this.pick();
       this.hoveredIndex = index;
       this.cards.setHovered(index, uv);
-      if (!this.cursor.enabled) this.canvas.style.cursor = index >= 0 ? 'pointer' : '';
+      if (!this.cursor.enabled) {
+        // The front card of a project with nothing to open is not a link.
+        const inert = index === this.carousel.index && !this.projects[index]?.url;
+        this.canvas.style.cursor = index >= 0 && !inert ? 'pointer' : '';
+      }
     }
 
     const halfFov = this.halfHorizontalFov;
@@ -389,7 +393,8 @@ export class Experience {
         frame = this.frame;
       }
     } else if (this.hoveredIndex >= 0) state = 'side';
-    this.cursor.update(delta, state, frame, this.tilt, animate);
+    const link = !!this.projects[this.carousel.index]?.url;
+    this.cursor.update(delta, state, frame, this.tilt, animate, link);
   }
 
   /** Lowers the pixel ratio step by step if the average frame stays slow. */

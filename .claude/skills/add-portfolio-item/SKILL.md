@@ -13,7 +13,9 @@ One project = one JSON file in `src/data/projects/<id>.json`, validated by `src/
 
 ## 1. Check eligibility
 
-- The project has a **public deployment URL** (https). No deployment → not in the portfolio.
+- The project has a **public deployment URL** (https). No deployment → not in the portfolio,
+  unless the user asks for it anyway (GradiRunning, an offline Android app): then leave `url`
+  out and the card opens nothing.
 - Look it up in the org: `gh repo view Gradigang-Solutions/<repo> --json description,homepageUrl,visibility,languages`.
   Some projects live on a member's personal account, and many have a local clone next to this
   repo (`../<repo>`): read its README, `package.json` files and git log.
@@ -31,24 +33,24 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field               | Rule                                                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | kebab-case, **equals the file name**                                                                                                                                                                    |
-| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                                  |
-| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                                          |
-| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                                          |
-| `url`               | public https deployment                                                                                                                                                                                 |
-| `repo`              | optional, public repos only                                                                                                                                                                             |
-| `status`            | `live` · `beta` · `archived`                                                                                                                                                                            |
-| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                                    |
-| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                                         |
-| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                                |
-| `featured`          | `true` only for the few flagship projects                                                                                                                                                               |
-| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                                           |
-| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                                        |
-| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                                        |
-| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                                            |
-| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`, `brain-lab`) |
+| Field               | Rule                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                | kebab-case, **equals the file name**                                                                                                                                                                                     |
+| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                                                   |
+| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                                                           |
+| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                                                           |
+| `url`               | public https deployment; optional, only for a project with nothing to open yet                                                                                                                                           |
+| `repo`              | optional, public repos only                                                                                                                                                                                              |
+| `status`            | `live` · `beta` · `archived`                                                                                                                                                                                             |
+| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                                                     |
+| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                                                          |
+| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                                                 |
+| `featured`          | `true` only for the few flagship projects                                                                                                                                                                                |
+| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                                                            |
+| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                                                         |
+| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                                                         |
+| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                                                             |
+| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`, `brain-lab`, `running-track`) |
 
 Template:
 
@@ -219,7 +221,9 @@ neons breathe (one in four stutters) and Kask nods, scratches and throws a hand 
 compass needle swings back to north and a few pins drop in and out; Pokésino's fire licks,
 sparks and smokes; Twitch Party's cheerers hop, a waver waves and the chat bubbles pop in and
 out; Keiko's brain breathes and glows when lights reach it along the cables, its floating
-flashcards flip to their answer, and a scientist sips tea.
+flashcards flip to their answer, and a scientist sips tea; GradiRunning's runners go round the
+track and cross the finish line (a body rig carrying limb rigs that swing about their own
+pivot), the race clock ticks, the logo flags fly and the spectators hop.
 
 - Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
   visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames
