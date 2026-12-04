@@ -118,7 +118,7 @@ src/scene/
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
-    runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice, start arch, logo flags, mountains, runners going round)
+    runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, runners going round)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -136,7 +136,7 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
 `kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
 `brain-lab`, a cozy library under the sky where scientists look after a giant brain) and **GradiRunning** (bespoke decor
-`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop, with mountains behind; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 

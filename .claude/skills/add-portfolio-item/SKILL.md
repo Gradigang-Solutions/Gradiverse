@@ -205,6 +205,11 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   look like stickers.
 - Use the slice's own `ctx.rand` and the `density` multiplier for every scattered count.
 - Target **≤ 25 draw calls** per slice.
+- **Hills under a path** (`runningTrack.ts`): one height function for the slice; the ground is a
+  flat-shaded polar grid sampled from it, and the track is laid on it lane by lane (one strip
+  per lane, ~0.2 m above), or the terrain's facets poke through the wide strips on crests.
+  Keep the ground flat where the foreground scene stands, and fade the hills to zero at the
+  slice edges and the rim. Hills also hide things: a runner can appear behind a crest.
 - **A map as the slice** (`metaMap.ts`): longitude → slice angle, latitude → distance with the
   camera's dip angle linear in latitude (`r = EYE / tan(dip)`), so latitudes are spread evenly
   on screen and the whole world reads as a flat rectangular map from r ≈ 16 to the rim. Author
