@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   accentMaterial,
   animate,
+  arc,
   type AtlasCell,
   bump,
   type DecorContext,
@@ -57,6 +58,7 @@ import {
 
 const C = {
   deck: '#a3ad8e',
+  floor: '#7f8a6c',
   poolWall: '#6d8436',
   coping: '#e7dfc8',
   wall: '#7f9a3a',
@@ -103,6 +105,11 @@ const HALF_BACK = 19;
 const WALL_HALF = 21;
 const WALL_HEIGHT = 10;
 const WALL_DEPTH = 1.6;
+/**
+ * The deck stops just behind the wall: past it, it would stand above the disc's stone rim.
+ * Beyond, the ground drops to the disc and heaps of giant gold bars close the view.
+ */
+const DECK_BACK = 62;
 /** The round door in the wall, and the diving board coming out of it. */
 const DOOR_Y = DECK + 6.5;
 const DOOR_R = 3.2;
@@ -161,7 +168,11 @@ export function moneyPool(ctx: DecorContext): Group {
   /** Top of whatever is at (x, z): the coins in the pool, the deck elsewhere. */
   const groundAt = (x: number, z: number) => (inPool(x, z) ? coinsAt(x, z) : DECK);
 
-  group.add(deck(half), coinSurface(coinsAt, halfAt, rand));
+  group.add(
+    deck(half),
+    coinSurface(coinsAt, halfAt, rand),
+    arc(DECK_BACK - 0.5, SLICE_OUTER, -half, half, C.floor, 0.02, plateTexture(48)),
+  );
 
   // ---- Coping around the pool ---------------------------------------------------------------
 
@@ -421,6 +432,20 @@ export function moneyPool(ctx: DecorContext): Group {
     }
   }
 
+  // ---- Back: heaps of giant gold bars closing the view behind the wall ----------------------
+
+  // The side heaps reach the slice edges, the middle one stands behind the wall.
+  for (const [t, r, layers, halfW, halfD] of [
+    [-0.68, 69.5, 12, 9.5, 7.5],
+    [0.68, 69.5, 12, 9.5, 7.5],
+    [0, 70, 9, 8, 6.5],
+  ] as const) {
+    const angle = A(t);
+    const heap = frame(...polar(r, angle), facing(angle));
+    kit.at(...heap.xyz(0, 0, 0), heap.rot);
+    ingotHeap(kit, layers, halfW, halfD, rand);
+  }
+
   // ---- Falling notes and coins, glints, and the dive's splash --------------------------------
 
   const noteGeometry = NOTE_GEOMETRY;
@@ -612,7 +637,7 @@ function deck(half: number): Mesh {
     shape.lineTo(...point(SLICE_INNER, -edge + (2 * edge * i) / steps).toArray());
   }
   for (let i = 0; i <= steps; i++) {
-    shape.lineTo(...point(SLICE_OUTER, edge - (2 * edge * i) / steps).toArray());
+    shape.lineTo(...point(DECK_BACK, edge - (2 * edge * i) / steps).toArray());
   }
   shape.closePath();
   const hole = new Path();
@@ -769,6 +794,51 @@ function moneyBag(at: ReturnType<Scaled>): void {
   part('cylinder', 0, 1.0, 0, 0.32, 0.16, 0.32, C.rope);
   part('cone', 0, 1.08, 0, 0.42, 0.34, 0.42, C.bag);
   part('cone', 0, 1.42, 0, 0.36, 0.22, 0.36, C.bagDark, { x: Math.PI });
+}
+
+/**
+ * A stepped heap of giant gold bars, `layers` high, on the current frame: each layer a smaller
+ * rectangle of bars (only its rim, the inside is never seen), slightly jostled.
+ */
+function ingotHeap(
+  kit: Kit,
+  layers: number,
+  halfWidth: number,
+  halfDepth: number,
+  rand: () => number,
+): void {
+  const jitter = (n: number) => (rand() - 0.5) * n;
+  for (let layer = 0; layer < layers; layer++) {
+    const top = layer === layers - 1;
+    const halfW = halfWidth * (1 - (0.85 * layer) / layers);
+    const halfD = halfDepth * (1 - (0.8 * layer) / layers);
+    const cols = Math.max(1, Math.round((halfW * 2) / 2.5));
+    const rows = Math.max(1, Math.round((halfD * 2) / 1.3));
+    const y = layer * 0.9;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const rim = top || row === 0 || row === rows - 1 || col === 0 || col === cols - 1;
+        if (!rim) continue;
+        const x = -halfW + ((col + 0.5) * halfW * 2) / cols + jitter(0.3);
+        const z = -halfD + ((row + 0.5) * halfD * 2) / rows + jitter(0.15);
+        const rotation = { y: jitter(0.12) };
+        const shade = rand();
+        kit.part('box', x, y, z, 2.3, 0.9, 1.15, shade < 0.3 ? C.goldDeep : C.gold, rotation);
+        // A narrower top: the bar's bevelled shape.
+        kit.part(
+          'box',
+          x,
+          y + 0.75,
+          z,
+          1.95,
+          0.2,
+          0.85,
+          shade < 0.6 ? C.goldLight : C.gold,
+          rotation,
+        );
+      }
+    }
+  }
 }
 
 /** A bundle of notes with its paper band. */

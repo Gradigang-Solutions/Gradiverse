@@ -120,7 +120,7 @@ src/scene/
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
     runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
-    moneyPool.ts     ScanMyNote's money pool (a raised riveted deck with the pool as a real hollow, coins as a faceted height field heaping against a green vault wall, accent round vault door with a diving board, a swimmer diving into the coins, notes and coins falling from the sky, money bags and a phone scanning a banknote in the foreground)
+    moneyPool.ts     ScanMyNote's money pool (a raised riveted deck with the pool as a real hollow, coins as a faceted height field heaping against a green vault wall, accent round vault door with a diving board, the deck stopping behind the wall where heaps of giant gold bars close the view, a swimmer diving into the coins, notes and coins falling from the sky, money bags and a phone scanning a banknote in the foreground)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection

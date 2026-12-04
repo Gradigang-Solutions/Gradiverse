@@ -219,6 +219,9 @@ Composition rules learned on the first decor (camera 12 m high, pitch 14°):
   outline to the deck height (3 m) with the pit as a hole (`ExtrudeGeometry`, the hole's
   side walls become the pit's walls), and fill the pit from ~0.3 m up. Keep the filling below
   the rim near the walls that have nothing standing on them, or it spills over the deck.
+  Stop the raised deck well before `SLICE_OUTER`: past the stone rim (1.6 m) its edge would
+  stick out over the disc. Drop to the disc behind a tall feature and close the view there
+  (ScanMyNote: the vault wall, then heaps of giant gold bars reaching the slice edges).
 - **A map as the slice** (`metaMap.ts`): longitude → slice angle, latitude → distance with the
   camera's dip angle linear in latitude (`r = EYE / tan(dip)`), so latitudes are spread evenly
   on screen and the whole world reads as a flat rectangular map from r ≈ 16 to the rim. Author
