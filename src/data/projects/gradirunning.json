@@ -3,12 +3,15 @@
   "name": "GradiRunning",
   "tagline": "Interval timer for runners: it calls out every block, phone in pocket.",
   "description": "GradiRunning is an offline Android interval timer for running. Build sessions out of blocks and repeated circuits, or let it plan a training program towards a goal, then start the run and put the phone away: it announces every block out loud, beeps before each change and vibrates, screen locked and over your music. No account, no server, no internet permission.",
+  "url": "https://joubz.github.io/gradirunning/",
   "status": "beta",
   "kind": "mobile",
   "stack": ["Kotlin", "Jetpack Compose", "Android"],
   "tags": ["running", "training", "intervals", "offline"],
   "featured": false,
-  "media": {},
+  "media": {
+    "cover": "projects/gradirunning/cover.webp"
+  },
   "scene": {
     "accent": "#ffcf33",
     "decor": "running-track"
