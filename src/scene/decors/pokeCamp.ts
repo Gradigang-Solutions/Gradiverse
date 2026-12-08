@@ -1,9 +1,13 @@
 import {
+  BufferGeometry,
   CanvasTexture,
   Color,
+  DoubleSide,
+  Float32BufferAttribute,
   Group,
   Matrix4,
   Mesh,
+  MeshLambertMaterial,
   Quaternion,
   SRGBColorSpace,
   Vector3,
@@ -11,7 +15,6 @@ import {
 import {
   accentMaterial,
   animate,
-  arc,
   type AtlasCell,
   type DecorContext,
   disc,
@@ -22,6 +25,7 @@ import {
   limb,
   mergeParts,
   pathLine,
+  type Point,
   polar,
   type Part,
   Quads,
@@ -48,11 +52,18 @@ import {
  * trees behind small white fences frame the camp, a pond lies on the left, tufts of tall grass
  * and round trees dot the plain, and a wooden sign by the path shows the game's slot-machine
  * logo.
+ *
+ * The meadow is not flat: it swells gently, and towards the back it rises in grassy terraces
+ * with soft rounded banks, like the one-way ledges of the routes (two steps on the right, one on the
+ * left). Everything the scene is built around (camp, path, Center, pond, berry patches, sign)
+ * stays on flat ground.
  */
 
 const C = {
   grass: '#79b94a',
   grassDark: '#3f8a3a',
+  grassHigh: '#9ccc5a',
+  ledge: '#5f8f3a',
   tallGrass: '#2f7a3a',
   sand: '#e2c48a',
   soil: '#7a4a2c',
@@ -121,6 +132,27 @@ const CAMP_T = 0.02;
 /** The Pokémon Center, at the end of the path. */
 const CENTER_R = 64;
 const CENTER_T = 0.1;
+/** The pond on the left. */
+const POND_R = 40;
+const POND_T = -0.5;
+const POND_RADIUS = 5.5;
+/** Berry patches framing the camp: angle (fraction of the half-slice), distance, turn. */
+const PATCHES = [
+  [-0.62, 21.5, 0.25],
+  [0.64, 22.5, -0.3],
+] as const;
+/** The Pokésino sign by the path. */
+const SIGN_R = 26.5;
+const SIGN_T = 0.42;
+/**
+ * Terraces at the back: centre (angle fraction, distance), radii across and along the view,
+ * number of steps. Each step is a flat top ending in a ledge of `LEDGE` metres.
+ */
+const TERRACES = [
+  [0.74, 60, 14, 12, 2],
+  [-0.7, 62, 15, 11, 1],
+] as const;
+const LEDGE = 1.6;
 
 export function pokeCamp(ctx: DecorContext): Group {
   const { rand, density } = ctx;
@@ -158,8 +190,43 @@ export function pokeCamp(ctx: DecorContext): Group {
   ]);
   const toPath = (x: number, z: number) => distanceToLine(path, x, z);
 
+  // Where the ground must stay flat: around what the scene is built on. Each zone is (x, z,
+  // radius kept flat, width of the blend back into the relief).
+  const [pondX, pondZ] = polar(POND_R, A(POND_T));
+  const patches = PATCHES.map(([t, r, turn]) => frame(...polar(r, A(t)), facing(A(t)) + turn));
+  const [signX, signZ] = polar(SIGN_R, A(SIGN_T));
+  const flatZones: [number, number, number, number][] = [
+    [campX, campZ, 6.5, 6],
+    [...center.local(0, 2), 15, 6],
+    [pondX, pondZ, POND_RADIUS + 2.2, 4],
+    ...patches.map((p): [number, number, number, number] => [...p.local(0, -0.3), 5, 4]),
+    [signX, signZ, 2.5, 3],
+  ];
+  const flatness = (x: number, z: number) => {
+    let k = smooth((toPath(x, z) - 3) / 5);
+    for (const [fx, fz, radius, blend] of flatZones) {
+      if (k === 0) break;
+      k = Math.min(k, smooth((Math.hypot(x - fx, z - fz) - radius) / blend));
+    }
+    return k;
+  };
+  const terraces = TERRACES.map(([t, r, across, along, steps]) => {
+    const [x, z] = polar(r, A(t));
+    return { x, z, rot: facing(A(t)), across, along, steps };
+  });
+  const ground = (x: number, z: number) => meadowHeight(half, x, z, terraces, flatness);
+  const steep = (x: number, z: number, d: number) => {
+    const h = ground(x, z);
+    return Math.max(
+      Math.abs(ground(x + d, z) - h),
+      Math.abs(ground(x - d, z) - h),
+      Math.abs(ground(x, z + d) - h),
+      Math.abs(ground(x, z - d) - h),
+    );
+  };
+
   group.add(
-    arc(SLICE_INNER, SLICE_OUTER, -half, half, C.grass, 0.02, washiTexture()),
+    meadow(half, ground),
     ribbon(path, 2.6, 0.04, C.sand),
     disc(campX, campZ, 4.6, 0.05, C.sand),
   );
@@ -214,12 +281,7 @@ export function pokeCamp(ctx: DecorContext): Group {
 
   // ---- Berry patches framing the camp -------------------------------------------------------
 
-  for (const [t, r, turn] of [
-    [-0.62, 21.5, 0.25],
-    [0.64, 22.5, -0.3],
-  ] as const) {
-    const angle = A(t);
-    const patch = frame(...polar(r, angle), facing(angle) + turn);
+  for (const patch of patches) {
     kit.at(...patch.xyz(0, 0, 0), patch.rot);
     berryPatch(kit, rand);
     take(...patch.local(0, -0.3), 4.6);
@@ -228,8 +290,8 @@ export function pokeCamp(ctx: DecorContext): Group {
   // ---- The Pokésino sign by the path ---------------------------------------------------------
 
   {
-    const angle = A(0.42);
-    const [x, z] = polar(26.5, angle);
+    const angle = A(SIGN_T);
+    const [x, z] = [signX, signZ];
     kit.at(x, 0, z, facing(angle) - 0.25);
     kit
       .part('cylinder', -1.3, 0, 0, 0.16, 2.5, 0.16, C.log)
@@ -242,9 +304,8 @@ export function pokeCamp(ctx: DecorContext): Group {
   // ---- A pond on the left --------------------------------------------------------------------
 
   {
-    const angle = A(-0.5);
-    const [x, z] = polar(40, angle);
-    const radius = 5.5;
+    const [x, z] = [pondX, pondZ];
+    const radius = POND_RADIUS;
     group.add(disc(x, z, radius, 0.06, C.water));
     for (let i = 0, n = 16; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + between(-0.1, 0.1);
@@ -270,7 +331,9 @@ export function pokeCamp(ctx: DecorContext): Group {
     const angle = rand() < 0.5 ? between(-half, A(-0.3)) : between(A(0.42), half);
     const [x, z] = polar(r, angle);
     if (!inSlice(x, z, 3) || !isFree(x, z, 2.4) || toPath(x, z) < 4) continue;
-    kit.at(x, 0, z, rand() * Math.PI);
+    // Not on a ledge: a trunk there would hang over the drop.
+    if (steep(x, z, 1.2) > 0.35) continue;
+    kit.at(x, ground(x, z) - 0.1, z, rand() * Math.PI);
     roundTree(kit, between(0.8, 1.25), rand);
     take(x, z, 2.2);
     placed++;
@@ -279,9 +342,11 @@ export function pokeCamp(ctx: DecorContext): Group {
   for (let placed = 0, tries = 0, n = count(16); placed < n && tries < 200; tries++) {
     const [x, z] = polar(between(24, 70), between(-half, half));
     if (!inSlice(x, z, 2) || !isFree(x, z, 1.6) || toPath(x, z) < 2.6) continue;
+    if (steep(x, z, 1.2) > 0.35) continue;
     for (let i = 0, blades = 5 + Math.floor(rand() * 4); i < blades; i++) {
       const s = between(0.5, 0.8);
-      kit.at(x + between(-1.1, 1.1), 0, z + between(-1.1, 1.1), rand() * Math.PI);
+      const [bx, bz] = [x + between(-1.1, 1.1), z + between(-1.1, 1.1)];
+      kit.at(bx, ground(bx, bz) - 0.05, bz, rand() * Math.PI);
       kit.part('cone', 0, 0, 0, s, s * 2.2, s, rand() < 0.5 ? C.tallGrass : C.grassDark);
     }
     take(x, z, 1.4);
@@ -292,7 +357,8 @@ export function pokeCamp(ctx: DecorContext): Group {
   for (let i = 0, n = count(90); i < n; i++) {
     const [x, z] = polar(between(16, 70), between(-half, half));
     if (!inSlice(x, z, 1) || !isFree(x, z, 0.3) || toPath(x, z) < 1.8) continue;
-    kit.at(x, 0.12, z, 0);
+    if (steep(x, z, 0.5) > 0.2) continue;
+    kit.at(x, ground(x, z) + 0.12, z, 0);
     kit.part('ball', 0, 0, 0, 0.32, 0.18, 0.32, flowers[i % flowers.length]!);
   }
 
@@ -340,6 +406,127 @@ export function pokeCamp(ctx: DecorContext): Group {
     smoke.commit();
   });
   return group;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ground
+
+type Terrace = { x: number; z: number; rot: number; across: number; along: number; steps: number };
+
+function smooth(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+/**
+ * Height of the meadow at (x, z): a gentle swell (a few crossed waves, so it never repeats the
+ * same bump), plus the terraces, all flattened where `flatness` is 0, near the viewer, at the
+ * slice edges and towards the stone rim.
+ */
+function meadowHeight(
+  half: number,
+  x: number,
+  z: number,
+  terraces: readonly Terrace[],
+  flatness: (x: number, z: number) => number,
+): number {
+  const r = Math.hypot(x, z);
+  if (r < 14) return 0;
+  const k = flatness(x, z);
+  if (k === 0) return 0;
+  const swell =
+    0.7 * Math.sin(x * 0.13 + 1.3) * Math.sin(z * 0.1 + 0.4) +
+    0.45 * Math.sin((x * 0.6 + z) * 0.19 + 2.1) +
+    0.3 * Math.sin((x - z * 0.4) * 0.31 + 0.7);
+  let h = (swell + 0.6) * smooth((r - 14) / 18);
+  for (const t of terraces) h += terraceHeight(t, x, z);
+  const edge = 1 - Math.min(1, Math.abs(Math.atan2(x, -z)) / half) ** 8;
+  const rim = 1 - smooth((r - (SLICE_OUTER - 9)) / 8);
+  return Math.max(0, h) * k * edge * rim;
+}
+
+/**
+ * A terrace: an irregular blob cut in flat steps, each ending in a soft, rounded bank.
+ */
+function terraceHeight(t: Terrace, x: number, z: number): number {
+  const dx = x - t.x;
+  const dz = z - t.z;
+  if (Math.abs(dx) > 30 || Math.abs(dz) > 30) return 0;
+  // Into the terrace's frame (local +Z towards the viewer).
+  const c = Math.cos(t.rot);
+  const s = Math.sin(t.rot);
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  const theta = Math.atan2(lz, lx);
+  const wobble = 1 + 0.12 * Math.sin(3 * theta + t.x) + 0.07 * Math.sin(5 * theta + t.z);
+  const q = Math.sqrt((lx / t.across) ** 2 + (lz / t.along) ** 2) * wobble;
+  if (q >= 1) return 0;
+  // 0 at the outline, `steps` at the heart; each unit is one step.
+  const v = Math.min(t.steps, smooth(1 - q) * (t.steps + 0.8));
+  const level = Math.floor(v);
+  // A wide, rounded bank: soft enough for the grid to follow it without jagged facets.
+  const bank = 0.65;
+  const u = Math.min(1, (v - level) / bank);
+  return (level + u * u * u * (u * (u * 6 - 15) + 10)) * LEDGE;
+}
+
+/** The meadow: one flat-shaded grid on the height field, banks a darker green, tops sunlit. */
+function meadow(half: number, height: (x: number, z: number) => number): Mesh {
+  const na = 72;
+  const nr = 80;
+  const gap = 0.012;
+  const grass = new Color(C.grass);
+  const high = new Color(C.grassHigh);
+  const ledge = new Color(C.ledge);
+  const color = new Color();
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const grid: Point[] = [];
+  for (let i = 0; i <= na; i++) {
+    const a = -half + gap + ((2 * (half - gap)) / na) * i;
+    for (let j = 0; j <= nr; j++) {
+      const r = SLICE_INNER + ((SLICE_OUTER - SLICE_INNER) / nr) * j;
+      grid.push([Math.sin(a) * r, -Math.cos(a) * r]);
+    }
+  }
+  for (const [x, z] of grid) {
+    const h = height(x, z);
+    positions.push(x, 0.02 + h, z);
+    // Same mapping as a flat ring band, so the paper grain matches the other slices.
+    uvs.push((x / SLICE_OUTER + 1) / 2, (-z / SLICE_OUTER + 1) / 2);
+    const slope = Math.max(
+      Math.abs(height(x + 0.6, z) - h),
+      Math.abs(height(x - 0.6, z) - h),
+      Math.abs(height(x, z + 0.6) - h),
+      Math.abs(height(x, z - 0.6) - h),
+    );
+    color.copy(grass).lerp(high, Math.min(1, h / (LEDGE * 2.2)) * 0.6);
+    color.lerp(ledge, smooth((slope - 0.05) / 0.35) * 0.55);
+    colors.push(color.r, color.g, color.b);
+  }
+  const index: number[] = [];
+  for (let i = 0; i < na; i++) {
+    for (let j = 0; j < nr; j++) {
+      const p = i * (nr + 1) + j;
+      const q = p + nr + 1;
+      index.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  return new Mesh(
+    geometry,
+    new MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      side: DoubleSide,
+      map: washiTexture(),
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

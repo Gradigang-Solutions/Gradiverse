@@ -61,7 +61,8 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   Pokémon meadow with a campfire for the Pokémon quiz, an open-air cinema for the Twitch chat
   party game, an analog lo-fi music shop for the Strudel clip launcher, a cozy library under
   the sky where scientists look after a giant brain for the flashcard app, an athletics
-  track bent into a loop for the running app…).
+  track bent into a loop for the running app, a vault pool full of coins and banknotes for
+  the banknote collectors' site…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -113,12 +114,13 @@ src/scene/
     placeholders.ts  generic low-poly decors (`city`, `port`, `forest`, `peaks`, `meadow`)
     kanjiHarbor.ts   Kanji Battle's Japanese harbour (reference bespoke decor)
     meloCity.ts      MeloMatch's neon city (Tron grid, equalizer landmark, mascot Kask)
-    pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center)
+    pokeCamp.ts      Pokésino's meadow (campfire with a trainer and the Kanto starters, Pokémon Center, a gentle swell and soft grassy terraces at the back)
     metaMap.ts       MetaMap's pastel world map (photo pins, light relief, big map pin)
     partyScreen.ts   Twitch Party's open-air cinema (giant quiz screen, audience on bean bags, chat bubbles, purple hills)
     kringelShop.ts   Kringel's analog music shop (parquet floor, listening corner, tape recorder, vinyl and poster walls)
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
     runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
+    moneyPool.ts     ScanMyNote's money pool (a raised riveted deck with the pool as a real hollow, coins as a faceted height field heaping against a green vault wall, accent round vault door with a diving board, the deck stopping behind the wall where heaps of giant gold bars close the view, a swimmer diving into the coins, notes and coins falling from the sky, money bags and a phone scanning a banknote in the foreground)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -136,7 +138,8 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
 `kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
 `brain-lab`, a cozy library under the sky where scientists look after a giant brain) and **GradiRunning** (bespoke decor
-`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art) and **ScanMyNote** (bespoke decor `money-pool`, a vault
+pool filled with coins and banknotes where a swimmer dives from the vault door's board). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 
