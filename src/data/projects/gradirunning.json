@@ -10,7 +10,8 @@
   "tags": ["running", "training", "intervals", "offline"],
   "featured": false,
   "media": {
-    "cover": "projects/gradirunning/cover.webp"
+    "cover": "projects/gradirunning/cover.webp",
+    "coverMobile": "projects/gradirunning/cover-mobile.webp"
   },
   "scene": {
     "accent": "#ffcf33",
