@@ -14,8 +14,8 @@ One project = one JSON file in `src/data/projects/<id>.json`, validated by `src/
 ## 1. Check eligibility
 
 - The project has a **public deployment URL** (https). No deployment → not in the portfolio,
-  unless the user asks for it anyway (GradiRunning, an offline Android app): then leave `url`
-  out and the card opens nothing.
+  unless the user asks for it anyway (e.g. an offline Android app with no page yet): then leave
+  `url` out and the card opens nothing.
 - Look it up in the org: `gh repo view Gradigang-Solutions/<repo> --json description,homepageUrl,visibility,languages`.
   Some projects live on a member's personal account, and many have a local clone next to this
   repo (`../<repo>`): read its README, `package.json` files and git log.

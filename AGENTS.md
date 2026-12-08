@@ -138,7 +138,7 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `party-screen`, an open-air cinema where the audience plays the quiz on the big screen) and **Kringel** (bespoke decor
 `kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
 `brain-lab`, a cozy library under the sky where scientists look after a giant brain) and **GradiRunning** (bespoke decor
-`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an offline Android app, so no `url` and no screenshot yet: its card shows the placeholder art) and **ScanMyNote** (bespoke decor `money-pool`, a vault
+`running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an Android app; its card opens its GitHub Pages site) and **ScanMyNote** (bespoke decor `money-pool`, a vault
 pool filled with coins and banknotes where a swimmer dives from the vault door's board). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
