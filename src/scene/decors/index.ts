@@ -1,3 +1,4 @@
+import { arenaNotebook } from './arenaNotebook.ts';
 import { brainLab } from './brainLab.ts';
 import { kanjiHarbor } from './kanjiHarbor.ts';
 import type { DecorBuilder, DecorKind } from './kit.ts';
@@ -27,4 +28,5 @@ export const decorBuilders: Record<DecorKind, DecorBuilder> = {
   'brain-lab': brainLab,
   'running-track': runningTrack,
   'money-pool': moneyPool,
+  'arena-notebook': arenaNotebook,
 };

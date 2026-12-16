@@ -1,0 +1,17 @@
+{
+  "id": "carnet-arene",
+  "name": "Carnet de l'Arène",
+  "tagline": "Pick your tributes and watch the arena tell who walks out alone.",
+  "description": "Carnet de l'Arène is a survival-game simulator styled as a field notebook. Build a cast of 12 to 48 tributes with names, districts and photos, then let the engine narrate the game round by round: bloodbath, days and nights, alliances, wounds, a feast and arena events such as floods or fires. A seed replays the exact same game, and the whole thing works in French and English.",
+  "url": "https://hunger-game-simulator-nine.vercel.app/",
+  "status": "live",
+  "kind": "game",
+  "stack": ["React", "TypeScript", "Vite", "Tailwind CSS"],
+  "tags": ["simulator", "storytelling", "survival", "bilingual"],
+  "featured": false,
+  "media": {
+    "cover": "projects/carnet-arene/cover.webp",
+    "coverMobile": "projects/carnet-arene/cover-mobile.webp"
+  },
+  "scene": { "accent": "#5b8def", "decor": "arena-notebook" }
+}
