@@ -118,8 +118,10 @@ export class Experience {
     sun.position.set(-40, 60, 30);
     this.scene.add(sun);
 
-    this.carousel = new Carousel(projects.length);
-    this.world = new World(projects, this.quality.density);
+    // Every visit opens on a random project.
+    const start = Math.floor(Math.random() * projects.length);
+    this.carousel = new Carousel(projects.length, start);
+    this.world = new World(projects, this.quality.density, start);
     this.cards = new Cards(projects, this.renderer.capabilities.getMaxAnisotropy());
     this.camera.add(this.cards.group);
     this.scene.add(this.world.group, this.camera, this.sky, this.clouds);

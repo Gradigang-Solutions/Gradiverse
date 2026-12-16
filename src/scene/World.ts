@@ -28,14 +28,16 @@ export class World {
    * The disc's own position, trailing the carousel's. The lag between the cards and the ground
    * is what makes the scene feel like it turns around a still viewer.
    */
-  private position = 0;
+  private position: number;
   /** Clock of the decor animations: it only runs while they play. */
   private time = 0;
 
   constructor(
     projects: Project[],
     private readonly density: number,
+    start: number,
   ) {
+    this.position = start;
     this.zones = projects.map((project) => ({ project, group: null, age: 0 }));
     // Stone disc under the slices: fills the seams between them and closes the world with a rim.
     this.group.add(this.stone.group);

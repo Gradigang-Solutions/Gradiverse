@@ -41,10 +41,10 @@ const WHEEL_RELOCK = 260;
 const WHEEL_RELAX = 0.12;
 
 export class Carousel {
-  current = 0;
+  current: number;
   velocity = 0;
   /** Whole card the carousel is heading to. */
-  private anchor = 0;
+  private anchor: number;
   /** Uncommitted gesture distance, in cards (signed). */
   private pull = 0;
   /** Drag distance still to absorb (signed) before the next step of a long drag. */
@@ -61,7 +61,14 @@ export class Carousel {
   private lastWheelAbs = 0;
   private relaxDelay = 0;
 
-  constructor(readonly count: number) {}
+  /** @param start index of the project in front at first. */
+  constructor(
+    readonly count: number,
+    start: number,
+  ) {
+    this.current = start;
+    this.anchor = start;
+  }
 
   /** Index of the project closest to the front. */
   get index(): number {

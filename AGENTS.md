@@ -35,6 +35,7 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   little (rubber band) until the gesture crosses a threshold, then glides to the next card; a
   long drag walks card after card, a quick flick takes one step. Wheel and arrow keys also
   step (one step per wheel/trackpad gesture). Rotation works in both directions and **loops** forever.
+  Each visit **opens on a random project**.
 - Cards **deform with speed** (bend / shear in the vertex shader) to sell the motion, and relax
   back to flat when the carousel settles.
 - Cards have **sharp corners and no border**, with a very slight resting fold (edges towards
