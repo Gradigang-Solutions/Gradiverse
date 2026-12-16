@@ -6,10 +6,8 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
-  Matrix4,
   Mesh,
   MeshLambertMaterial,
-  Quaternion,
   RepeatWrapping,
   Shape,
   ShapeGeometry,
@@ -18,7 +16,6 @@ import {
   Vector3,
 } from 'three';
 import {
-  accentMaterial,
   animate,
   type AtlasCell,
   type DecorContext,
@@ -26,7 +23,6 @@ import {
   frame,
   Kit,
   limb,
-  mergeParts,
   type Point,
   polar,
   Quads,
@@ -43,11 +39,11 @@ import {
  * pine forest and a lake, whose ground is a sheet of squared paper with its red margin.
  *
  * In the foreground, right under the front card, a pile of supplies (crates, sacks, a
- * backpack) waits in the middle of an arc of round starting platforms. Behind it stands the
- * landmark: giant tally marks in the accent colour, four posts crossed by a fifth one lashed to
- * them. Two giant polaroids on stakes, held by a strip of yellowed tape, frame the clearing:
- * one tribute still in, one crossed out. A supply crate glides down under a parachute, a
- * campfire smokes by its log and a few leaves fall.
+ * backpack) waits in the middle of an arc of round starting platforms. The meadow behind is
+ * left open on purpose: the landmark is still to be chosen. Two giant polaroids on stakes, held
+ * by a strip of yellowed tape, frame the clearing: one tribute still in, one crossed out. A
+ * supply crate glides down under a parachute, a campfire smokes by its log and a few leaves
+ * fall.
  *
  * The game is an original one: nothing here may come from the books or films of the genre.
  */
@@ -95,7 +91,6 @@ const PILE_R = 19.5;
 /** Starting platforms: distance to the pile, and bearings from the viewer's side (both sides). */
 const PLATFORM_R = 5.5;
 const PLATFORMS = [1.22, 1.8, 2.38] as const;
-const TALLY_R = 48;
 /** Campfire: angle (fraction of the half-slice) and distance. */
 const FIRE_T = 0.6;
 const FIRE_R = 26;
@@ -182,10 +177,6 @@ export function arenaNotebook(ctx: DecorContext): Group {
         .part('cylinder', 0, 0.36, 0, 1.3, 0.03, 1.3, C.paper);
     }
   }
-
-  // ---- Landmark: the tally marks ------------------------------------------------------------
-
-  group.add(tallyMarks(ctx, kit));
 
   // ---- The polaroids ------------------------------------------------------------------------
 
@@ -483,51 +474,6 @@ function supplies(kit: Kit, x0: number, z0: number): void {
     .part('box', 0, 0, 0, 0.75, 0.85, 0.42, C.pencil)
     .part('box', 0, 0.12, 0.24, 0.5, 0.36, 0.16, C.pencilLight)
     .part('cylinder', 0.45, 0.98, 0, 0.3, 0.9, 0.3, C.sack, { z: Math.PI / 2 });
-}
-
-/** Four posts crossed by a fifth: the site's logo, lashed together with rope. */
-function tallyMarks(ctx: DecorContext, kit: Kit): Mesh {
-  const yaw = 0.16;
-  const posts = [
-    [-5.4, 15.2, 0.03],
-    [-1.8, 16, -0.025],
-    [1.8, 15.4, 0.02],
-    [5.4, 16.2, -0.035],
-  ] as const;
-  const slope = 0.46;
-  const length = 19;
-  const middle = 8.2;
-  const beamZ = 1.15;
-  const part = (x: number, y: number, z: number, w: number, h: number, lean: number) => ({
-    primitive: 'box' as const,
-    matrix: new Matrix4().compose(
-      new Vector3(x, y, z),
-      new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), lean),
-      new Vector3(w, h, 1.15),
-    ),
-  });
-  const beam = slope - Math.PI / 2;
-  const geometry = mergeParts([
-    ...posts.map(([x, h, lean]) => part(x, -0.4, 0, 1.15, h, lean)),
-    part(
-      (Math.sin(beam) * length) / 2,
-      middle - (Math.cos(beam) * length) / 2,
-      beamZ,
-      1.15,
-      length,
-      beam,
-    ),
-  ]);
-  const mesh = new Mesh(geometry, accentMaterial(ctx, 0.35));
-  mesh.position.set(0, 0, -TALLY_R);
-  mesh.rotation.y = yaw;
-  // The lashings, around each post and the beam.
-  kit.at(0, 0, -TALLY_R, yaw);
-  for (const [x, , lean] of posts) {
-    const y = middle + x * Math.tan(slope);
-    kit.part('box', x - lean * y, y - 0.75, beamZ / 2, 1.45, 1.5, 2.6, C.kraft, { z: lean });
-  }
-  return mesh;
 }
 
 const PHOTO_W = 3.4;

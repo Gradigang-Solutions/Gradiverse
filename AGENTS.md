@@ -123,7 +123,7 @@ src/scene/
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
     runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
     moneyPool.ts     ScanMyNote's money pool (a raised riveted deck with the pool as a real hollow, coins as a faceted height field heaping against a green vault wall, accent round vault door with a diving board, the deck stopping behind the wall where heaps of giant gold bars close the view, a swimmer diving into the coins, notes and coins falling from the sky, money bags and a phone scanning a banknote in the foreground)
-    arenaNotebook.ts Carnet de l'Arène's field-notebook arena (a clearing that is a sheet of squared paper, supplies amid an arc of starting platforms, giant accent tally marks, taped polaroids on stakes, a pine forest and a lake, a supply crate gliding down under a parachute)
+    arenaNotebook.ts Carnet de l'Arène's field-notebook arena (a clearing that is a sheet of squared paper, supplies amid an arc of starting platforms, taped polaroids on stakes, a pine forest and a lake, a supply crate gliding down under a parachute; no landmark yet)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
