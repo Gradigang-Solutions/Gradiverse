@@ -64,6 +64,7 @@ export const projectSchema = z.strictObject({
       'brain-lab',
       'running-track',
       'money-pool',
+      'arena-notebook',
     ]),
   }),
 });

@@ -33,24 +33,24 @@ Ask the user for anything you can't find in the repo (README, package.json, home
 
 Write down the palette you extract (hex values) as named constants at the top of the decor file.
 
-| Field               | Rule                                                                                                                                                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | kebab-case, **equals the file name**                                                                                                                                                                                                   |
-| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                                                                 |
-| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                                                                         |
-| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                                                                         |
-| `url`               | public https deployment; optional, only for a project with nothing to open yet                                                                                                                                                         |
-| `repo`              | optional, public repos only                                                                                                                                                                                                            |
-| `status`            | `live` · `beta` · `archived`                                                                                                                                                                                                           |
-| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                                                                   |
-| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                                                                        |
-| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                                                               |
-| `featured`          | `true` only for the few flagship projects                                                                                                                                                                                              |
-| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                                                                          |
-| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                                                                       |
-| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                                                                       |
-| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                                                                           |
-| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`, `brain-lab`, `running-track`, `money-pool`) |
+| Field               | Rule                                                                                                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | kebab-case, **equals the file name**                                                                                                                                                                                                                     |
+| `name`              | ≤ 40 chars, the product's display name                                                                                                                                                                                                                   |
+| `tagline`           | one line, ≤ 90 chars, what it does for the user (not the tech)                                                                                                                                                                                           |
+| `description`       | 1–4 sentences, ≤ 600 chars, English (not on the card: accessible description of the list link)                                                                                                                                                           |
+| `url`               | public https deployment; optional, only for a project with nothing to open yet                                                                                                                                                                           |
+| `repo`              | optional, public repos only                                                                                                                                                                                                                              |
+| `status`            | `live` · `beta` · `archived`                                                                                                                                                                                                                             |
+| `kind`              | `web` · `game` · `mobile` · `tool` · `bot` · `audio`                                                                                                                                                                                                     |
+| `stack`             | 1–8 main technologies, display names (`"Three.js"`, `"NestJS"`)                                                                                                                                                                                          |
+| `tags`              | 0–6 lowercase topic tags                                                                                                                                                                                                                                 |
+| `featured`          | `true` only for the few flagship projects                                                                                                                                                                                                                |
+| `media.cover`       | screenshot of the app, `projects/<id>/cover.webp` in `public/` (see "Cover screenshot" below)                                                                                                                                                            |
+| `media.coverMobile` | optional phone screenshot, `projects/<id>/cover-mobile.webp`, shown on portrait screens (see "Cover screenshot")                                                                                                                                         |
+| `media.model`       | optional, `projects/<id>/model.glb` in `public/`                                                                                                                                                                                                         |
+| `scene.accent`      | `#rrggbb`, the project's signature color (see art direction)                                                                                                                                                                                             |
+| `scene.decor`       | a placeholder (`city` · `port` · `forest` · `peaks` · `meadow`) or the project's bespoke decor (e.g. `kanji-harbor`, `melo-city`, `poke-camp`, `meta-map`, `party-screen`, `kringel-shop`, `brain-lab`, `running-track`, `money-pool`, `arena-notebook`) |
 
 Template:
 
@@ -246,7 +246,9 @@ spectators hop and two ducks paddle round the lake; in ScanMyNote's money pool a
 out of the vault onto the board, bounces and dives head first into the coins (two rigs, a
 walking pose and a diving pose built out of sight under the disc, swapped by scale), coins
 splash up, banknotes flutter down from the sky and coins rain into the pool (`Swarm`s, each
-fall's spot drawn from a hash of its round), and glints pop on the gold.
+fall's spot drawn from a hash of its round), and glints pop on the gold; in Carnet de
+l'Arène's clearing a supply crate glides down under a parachute whose canopy folds once landed
+(two rigs sharing one path), the campfire smokes and leaves rock their way down.
 
 - Register one tick per slice with `animate(group, (time, dt) => …)`. `World` calls it only for
   visible slices, never with `prefers-reduced-motion`, and stops calling it for good if frames

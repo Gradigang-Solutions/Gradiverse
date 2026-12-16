@@ -63,7 +63,8 @@ The page is one continuous, rotating panorama made of two layers that turn **tog
   party game, an analog lo-fi music shop for the Strudel clip launcher, a cozy library under
   the sky where scientists look after a giant brain for the flashcard app, an athletics
   track bent into a loop for the running app, a vault pool full of coins and banknotes for
-  the banknote collectors' site…).
+  the banknote collectors' site, a forest arena on a sheet of squared paper for the
+  survival-game simulator…).
 - Viewpoint: roughly **10 m above the ground**, looking down at the decor with the **sky
   visible behind** (pitch to fine-tune; 45° was the first idea, the placeholder uses less so
   the horizon shows).
@@ -122,6 +123,7 @@ src/scene/
     brainLab.ts      Keiko's cozy library (low-poly pink brain wired to consoles, giant books, carpet and rugs, floating flashcards)
     runningTrack.ts  GradiRunning's athletics track (finish straight towards the viewer, a loop filling the slice over rolling hills — ground and track follow one height field —, accent finish gantry, logo flags, textured grass with tufts and flowers, a lake with ducks in the infield, runners and a cheetah going round)
     moneyPool.ts     ScanMyNote's money pool (a raised riveted deck with the pool as a real hollow, coins as a faceted height field heaping against a green vault wall, accent round vault door with a diving board, the deck stopping behind the wall where heaps of giant gold bars close the view, a swimmer diving into the coins, notes and coins falling from the sky, money bags and a phone scanning a banknote in the foreground)
+    arenaNotebook.ts Carnet de l'Arène's field-notebook arena (a clearing that is a sheet of squared paper, supplies amid an arc of starting platforms, giant accent tally marks, taped polaroids on stakes, a pine forest and a lake, a supply crate gliding down under a parachute)
   Stone.ts        the stone disc under the slices (floor showing in the seams + raised rim)
   Sky.ts          blue gradient sky dome, fog colours, low-poly clouds (one InstancedMesh)
   quality.ts      device tier detection
@@ -140,7 +142,8 @@ Real projects: **Kanji Battle** (bespoke decor `kanji-harbor`, an Edo harbour),
 `kringel-shop`, an analog lo-fi music shop on a parquet floor) and **Keiko** (bespoke decor
 `brain-lab`, a cozy library under the sky where scientists look after a giant brain) and **GradiRunning** (bespoke decor
 `running-track`, an athletics track whose finish straight runs towards the viewer and opens into a loop that climbs over rolling hills; an Android app; its card opens its GitHub Pages site) and **ScanMyNote** (bespoke decor `money-pool`, a vault
-pool filled with coins and banknotes where a swimmer dives from the vault door's board). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
+pool filled with coins and banknotes where a swimmer dives from the vault door's board) and **Carnet de l'Arène** (bespoke decor `arena-notebook`, a survival arena
+drawn in a field notebook; an original game: nothing from the books or films of the genre goes in its text or decor). The other cards show a screenshot of the live site. The generic decors in `placeholders.ts`
 stay available for a project without a bespoke decor yet. Next steps: more real projects,
 tuning of the camera and ring, loading/unloading of far slices when the project count grows.
 
